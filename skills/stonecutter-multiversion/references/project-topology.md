@@ -1,56 +1,48 @@
 # Project topology and task discovery
 
-## Distinguish tree, branch, node, and ordinary module
+## Read settings before directories [5][22]
 
-- A tree coordinates branches and version nodes and owns one controller and one active node. Choose one tree for source families that must switch together; separate trees switch independently.
-- A branch is a source family inside a tree (the root branch has the empty ID `""`). Every branch has its own `src/`, build template, and `versions/` directory.
-- A node is one buildable Gradle project: a branch at one version.
-- Gradle project paths come from settings, not filesystem spelling. A directory beneath `projects/` does not add a `:projects:` path prefix.
-- Ordinary modules may live outside Stonecutter trees. A repository root that is not a tree controller may legitimately apply Java or aggregate tasks.
-- Infer runtime loader identity from effective plugins, imports, and descriptors, not from a branch named `forge`.
+- A tree owns a controller and one active selection, possibly detached. Keep branches in one tree when they must switch together. Use separate trees when changes need independent active states.
+- A branch is a source family with its own template, `src/` and `versions/`. The root branch ID is `""`. A node is a buildable project in a branch.
+- A Gradle root outside the trees may legitimately build ordinary modules. A controller itself is not a Java node.
+- Directory names and project paths differ when settings remap `projectDir`. Do not manufacture a `:projects:` prefix from a directory.
+- Inventory actual plugins and descriptors per node. A `forge` branch can host NeoForge nodes; folder names do not prove the runtime loader.
+- `tree.nodes` enumerates branch-specific projects; `tree.versions` deduplicates metadata. Use the former to budget per-branch builds and artifacts.
+- On 0.10.1 `sc.tree.node(sc.node.hierarchy)` handles root-branch paths. On base 0.10 an exception here may be the fixed lookup bug, not an unregistered project.
 
-## Layout A: flat multi-loader nodes
+## Flat multi-loader projects [26]
 
-One tree, one `src/`, loader encoded in the node name. Suits small or mixin-heavy mods; loader-specific APIs are toggled with constants.
+Use a common source set when loader differences are localized or mixins dominate. Give each loader its native template while keeping the logical Minecraft version independent of the project ID.
 
 ```kotlin
-// settings.gradle.kts
-stonecutter {
-    create(rootProject) {
-        fun match(project: String, vararg loaders: String, version: String = project) {
-            for (loader in loaders) version("$project-$loader", version).buildscript("build.$loader.gradle.kts")
-        }
-        match("1.20.1", "fabric", "forge")
-        match("1.21.1", "fabric", "neoforge")
-        vcsVersion = "1.21.1-fabric"
-    }
+stonecutter.create(rootProject) {
+    version("1.21.1-fabric", "1.21.1").buildscript("build.fabric.gradle.kts")
+    version("1.21.1-neoforge", "1.21.1").buildscript("build.neoforge.gradle.kts")
+    vcsVersion = "1.21.1-fabric"
 }
 ```
 
-```text
-src/                         shared, in active-node state
-versions/1.20.1-fabric/      node: gradle.properties, optional src/ overrides
-versions/1.21.1-neoforge/
-build.fabric.gradle.kts      one template per loader
-build.neoforge.gradle.kts
-stonecutter.gradle.kts       controller: active node, tags, loader constants
+```kotlin
+stonecutter active "1.21.1-fabric"
+stonecutter parameters {
+    val (version, loader) = current.project.split('-', limit = 2)
+    properties.tags(version, loader)
+    constants.match(loader, "fabric", "neoforge")
+}
 ```
 
-- Always pass the logical version separately. A bare `1.21.1-fabric` is parsed as a SemVer prerelease and compares below `1.21.1`.
-- Node paths are `:1.21.1-fabric`; the VCS and active values are full node names.
-- Register every loader name in `constants.match(loader, ...)`, including loaders absent from some versions, so a condition naming any loader resolves on every node.
-- Add the version and loader as property tags; default tags are only the node name and branch ID.
-- Split native loader build scripts are the upstream-preferred flat setup. Do not force one build plugin to emulate every loader.
+- These are settings and controller fragments for 0.10.x. Supply each named build script. Do not copy the simple split when prerelease names contain extra hyphens.
+- A raw `1.21.1-fabric` logical version compares below the actual release. Use the full name for the directory, switch and VCS selection, not for Minecraft predicates.
+- Define every supported loader constant on every node, including absent loaders as false. Guard optional API targets; do not make a required dependency optional to conceal a property error.
+- Prefer separate loader templates to a single script that applies incompatible loader plugins. Keep common defaults in structured properties or convention logic.
 
-## Layout B: multi-project trees with branches
+## Independent trees and branches [22]
 
-Several independently switchable trees (for example one per library), each with a common root branch and loader branches. Suits mods that lean on each loader's toolkit or publish a separate common artifact.
+Use branches for larger loader-specific codebases or when publishing a common artifact separately. For two explicitly included modules, an illustrative Kotlin settings layout is:
 
 ```kotlin
-// settings.gradle.kts
 include(":alpha", ":beta")
 for (project in rootProject.children) project.projectDir = file("projects/${project.name}")
-
 stonecutter {
     create("alpha", "beta") {
         versions("1.20.1", "1.21.1")
@@ -61,43 +53,48 @@ stonecutter {
 }
 ```
 
-```text
-projects/alpha/stonecutter.gradle.kts     controller for the alpha tree
-projects/alpha/src/                       root (common) branch sources
-projects/alpha/versions/1.20.1/           node :alpha:1.20.1
-projects/alpha/fabric/src/                fabric branch sources
-projects/alpha/fabric/build.gradle.kts    fabric branch template
-projects/alpha/fabric/versions/1.20.1/    node :alpha:fabric:1.20.1
-```
+- Restrict directory mapping to intended children in a larger repository. Each tree needs its own controller, templates and active state.
+- Common `projects/alpha/versions/1.20.1/` maps to `:alpha:1.20.1`; `projects/alpha/fabric/versions/1.20.1/` maps to `:alpha:fabric:1.20.1`.
+- A bare `branch("fabric")` takes root versions. On 0.9.x declare them first; on 0.10 inheritance is lazy. Set an explicit subset when only some versions support a loader.
+- Use `node.branch.id` in controller parameters and `sc.branch.id` in node scripts. Do not parse a loader suffix if the branch already encodes it.
+- A same-version common dependency can use `project(":alpha:${sc.current.project}")` when the IDs match. For direct packaging of common sources and resources also check the common generation dependency for inactive nodes.
+- `buildFileName` redirects in settings can select a special script for one node. Track them through renames and removals.
 
-- Node paths are `:alpha:1.20.1` for the root branch and `:alpha:fabric:1.20.1` for a branch (0.9.8 and 0.10 `[probe]`).
-- A branch without its own version list takes the tree's versions `[probe]`. On 0.9.x the copy happens when `branch(...)` is called, so declare `versions(...)` first or the branch stays empty; 0.10 copies lazily `[source]`. Give a branch an explicit list when a loader does not exist for every version.
-- Each tree has its own active literal and its own switch tasks. The unqualified task switches every tree; `:alpha:Set active project to ...` switches one and leaves the others where they were `[probe]`.
-- Controller parameters see the branch through `node.branch.id`, node scripts through `sc.branch.id` (empty for the root branch) `[probe]`; derive loader constants from it instead of parsing project names.
-- Loader branches depend on the same-version node of the common branch, for example `project(":alpha:${sc.current.project}")` `[probe]`. If a branch packages the common node's sources or resources directly, also wire those tasks to the common node's `stonecutterGenerate`, or inactive nodes package stale files.
-- A node needing a different build script than its branch can be redirected after the tree is created by setting that project's `buildFileName` in settings. Every such redirect is tied to a node name and must be removed with the node.
-- A branch named after one loader family can host different runtime loaders per version. Define explicit constants for each real loader rather than reusing the branch name in conditions.
+## Choose the task scope
 
-## Discover, scope, then execute
+Invoke through `terminal` in a trusted working copy:
 
 ```bash
 ./gradlew projects
 ./gradlew tasks --all
 ```
 
-Use the exact discovered paths. Do not transplant a library name, node inventory, or task path from another repository.
+- In the example `./gradlew ":alpha:Set active project to 1.21.1"` scopes the switch. An unqualified task can match every tree with that task, not necessarily every tree in the repository.
+- `build` selects matching tasks across projects. `:build` asks for the root task and its dependencies. Check which buildable leaves actually ran.
+- Switch and compile separately. Keep the active state of unrelated trees unchanged. Restore deliberate local state after temporary experiments; use the VCS selection for the intended commit.
+- For a read-only audit inspect scripts and CI with `read_file` and `search_files`; even Gradle configuration may generate files.
 
-- Quote fully qualified controller switch tasks when only one tree should switch, for example `./gradlew ":alpha:Set active project to 1.21.1"`. An unqualified task name runs in every project that has it.
-- Run switching/reset first and compilation in a separate Gradle invocation.
-- Inspect test source sets and run configuration: compiling production code does not prove that test classes, metadata, and mixins are loaded.
-- Verify the task graph reaches intended leaves. `build` selects every project's task; `:build` targets only the root task and its declared dependencies.
-- Read CI commands before claiming coverage. A successful build is not evidence of a client launch or runtime GameTests.
-- For read-only audits, inspect tracked settings/build/CI files instead. Gradle configuration itself writes caches and can generate sources.
+## Full-file overrides
 
-## Overrides and canonical state
+- Inspect each `versions/<project>/src/` before touching shared files. A same-path inactive override can suppress a generated copy without removing a shared active source.
+- With that node active both copies may reach compilation. A duplicate class is not fixed by deleting the generated directory.
+- Exclude the *shared copy only* for the affected node in the consuming Java, Kotlin, resource and aggregate source views (`allJava`, `allSource`) as applicable. A preprocessing exclusion alone copies the input unchanged.
+- Verify both active positions and inspect the packaged class or resource. Prefer smaller deltas when full-file maintenance is brittle.
 
-The active node and the VCS node can differ intentionally. Resetting is a source-changing operation, not a harmless read-only audit step.
+## Templates and companion tools [6][24][25][26]
 
-Inspect per-node source overrides in every relevant branch before editing shared code. A complete override leaves one target unchanged even when the shared implementation changes, and the same relative path must be excluded from the shared source set while that node is active (see the core skill's pitfalls).
+- The reviewed Fabric, NeoForge and multi-loader settings pin base 0.10. Templates are examples, not release feeds. Check their wrapper, repository policy and addons separately.
+- Fabric and multi-loader use `dev.kikugie.loom-back-compat` across the remapping boundary at 26.1. `loomx.modJar` and `loomx.modSourcesJar` are shim providers, not Stonecutter tasks.
+- NeoForge examples make `createMinecraftArtifacts` depend on `stonecutterGenerate` and use `StonecutterTaskMutexService` for contention. Do not serialize unrelated work.
+- `buildAndCollect` is template logic. Inspect the selected archive providers. Do not automatically turn `mod.group` metadata into Gradle publication coordinates.
+- IntelliJ Stonecutter Dev needs a Gradle sync after model changes. Run Anything `sc rl`, `sc vcs`, `sc sw`, `sc run` are IDE actions, not shell commands. Its commit check can warn or reset; inspect the actual diff.
+- Fletching Table is optional and separate. If already applied, trace generated mixins, entrypoints, languages, relocation, mod dependency resolution and class-tweaker conversion to that plugin before changing Stonecutter handlers.
 
-Topology is a design decision, not a fixed repository inventory: describe what the settings file registers, then verify it with `projects`.
+## Sources
+
+- [5] https://codeberg.org/stonecutter/stonecutter/commit/4249ee81211a588e47c16f08381a197e6b75ab23
+- [6] https://codeberg.org/stonecutter/docs/commit/9fcc1ea0201e7d9c88c234fbaec04af9ebc98984 — `docs/wiki/v2/reference/ij-plugin/`, `reference/fletching-table/`, `guides/tips/`
+- [22] https://stonecutter.kikugie.dev/wiki/v2/reference/gradle-api/project-model
+- [24] https://codeberg.org/stonecutter/template-fabric
+- [25] https://codeberg.org/stonecutter/template-neoforge
+- [26] https://codeberg.org/stonecutter/template-multiloader

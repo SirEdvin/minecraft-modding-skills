@@ -1,8 +1,10 @@
-# Source syntax and resources
+# Source syntax, resource processing and file eligibility
 
-Syntax the pinned plugin does not implement fails preprocessing for every node, so check the version column before copying an example. Layout choices live in the project-topology reference.
+## Choose the smallest delta [18][19][20]
 
-## Express the smallest source delta
+- Isolated code differences: conditions. Repeated fragments: registered swaps. Reversible literal renames: string replacements. Whole version-only classes on 0.10.x: conditional file disabling.
+- Register booleans with `constants`, compared library versions with `dependencies` on 0.9.8 or `targets` on 0.10.x. The implicit version target defaults to `minecraft`.
+- Use explicit scopes for multi-line edits; review output on both sides of each boundary. Never edit generated output as the fix.
 
 ```java
 //? if >=1.21 {
@@ -14,67 +16,85 @@ newApi();
 fabricOnly();
 ```
 
-- Closed scope: `//? if condition {` through `//?}`.
-- Line scope: the condition affects the next non-empty line or logical block.
-- Lookup scope: `//? if condition >> 'token'`; add `+` after `>>` to capture the token.
-- Branch with `else`, `elif`, or `else if`; on 0.9.x every branch before the last must be closed.
-- Predicates: `=`, `!=`, `<`, `>`, `<=`, `>=`, `~` (same major/minor), `^` (same major); combine them with `&&`, `||`, parentheses, and a leading `!cond` for negation.
-- Define loader/build booleans with `constants`, compared library versions with `targets` (0.10) or `dependencies` (0.9.x; still accepted but deprecated on 0.10 `[source]`), repeated code alternatives with registered `swaps`, and broad reversible renames with `replacements.string`.
-- Prefer a condition for an isolated alternate block, a swap for a repeated fragment, and a string replacement for a reversible rename. Regex replacements are slower and need explicit forward and reverse patterns.
-- Local swaps (`//$ if ...`) and scoped local replacements (`//~ if ... 'old' -> 'new' {` … `//~}`) exist on both lines.
+- This represents a modern Fabric active state. The second condition needs a registered `fabric` constant. Explicit `minecraft:` keeps the receiver clear when multiple targets are involved.
+- Compare with `=`, `!=`, `<`, `>`, `<=`, `>=`, `~` (major/minor) or `^` (major); combine using `!condition`, `&&`, `||` and parentheses. Check actual prerelease cases rather than comparing version strings lexically.
+- On 0.10.x `>=1.21` excludes `1.21-rc1`; `>=1.21-*` admits prereleases of that boundary. This suffix is for semantic predicates, not project names, arbitrary strings or loader wildcards.
+- In a Kotlin node script use `sc.current.parsed >= "1.21"`. For 0.10.x use `sc.current.parsed(">1.20", "<1.22")` for conjunction. In Groovy keep `.matches(...)` unless the 0.10.1 call operator is available.
+- On 0.10.x Kotlin `current.parsed in "1.20"..<"1.22"` requires the Stonecutter receiver or `import dev.kikugie.stonecutter.util.contains`. `..` includes the upper endpoint; `..<` does not.[23]
 
-## Syntax only 0.10 understands `[changelog]`
+## Scope boundaries
 
-| Feature | Form |
+| Form | Extent |
 | --- | --- |
-| Chain without closing brace | `//? if 1.21` / line / `//? else` / commented line |
-| Any-prerelease predicate | `>=1.0-*` matches `1.0-alpha.1` |
-| Named local replacement | `//~ if >=1.21 'A' -> 'B' as id`, later `//~ !id` |
-| Anonymous rest-of-file replacement | `... as _` (cannot be disabled) |
-| Several local replacements | `//~ if >=1.21 'a' -> 'b', 'c' -> 'd'` |
-| Comma-separated toggles | `//~ one, !two` |
-| PCRE replacements | `replacements.perl(direction) { replace("A", "B", "B", "A") }` |
-| Per-file replacement filter | `include()` / `exclude()` on a replacement |
-| Conditionally disabled files | `files.disable(direction, "com/example/compat/")` |
-| Range checks in build scripts | `current.parsed in "1.20"..<"1.22"`, `current.parsed(">1.20", "<1.22")` |
+| `//? if condition {` … `//?}` | Explicit block |
+| `//? if condition` | Next nonempty line or captured logical unit |
+| `//? if condition >>` | Next whitespace-delimited segment |
+| `//? if condition >> 'token'` | Up to but excluding the token |
+| `//? if condition >>+ 'token'` | Through the token |
 
-Do not add these to a 0.9.x project: the older parser rejects or misreads them, and the build-script functions do not exist.
+- Chain with `else`, `elif` or `else if`. On 0.9.x explicitly close every branch before the last. On 0.10 an immediately adjacent line or lookup continuation can omit the closing brace. Do not extrapolate to arbitrary intervening code.
+- On 0.10 a captured comment is a unit, potentially spanning lines. A line scope can include a nested statement separated only by whitespace. Use braces when the scope would surprise a reviewer.
+- 0.10.1 fixes over-capture of following comments. Check a disabled line followed by a separate explanation: enabling the statement should leave the explanation commented.
+- Missing lookup targets on 0.10 warn and leave the unmatched operation ineffective. Inspect warnings after renames, even when the build passes.
+- Disabled scopes are still parsed and updated on 0.10. Remove stale conditions for dropped nodes. Closed scopes and nested placeholder formatting may normalize during the first switch; separate formatting from behavior.
 
-## Behaviour that differs on 0.10 `[changelog]`
+## Swaps and replacements [4][17][20]
 
-- Disabled scopes are uncommented, checked, and reassembled on every run, so an invalid parameter inside commented-out code is now reported. Code that only ever compiled on a dropped version can start failing preprocessing.
-- Line and lookup scopes capture a whole comment instead of splitting it, and a line condition can capture another condition chain.
-- Closed scopes are no longer disabled with single-line comments, and nested block-comment placeholders (`/^ ^/`) count depth instead of using superscript numbers. Expect one-time formatting changes on the first switch; review and commit them separately from logic.
-- A lookup scope or lookup swap without a match is a warning and a no-op, not an error. A missing token no longer stops the build, so read warnings after a refactor.
-- Stonecutter statements inside swap scopes are not processed and emit a warning.
-- Replacement validity is checked at runtime: one pattern with several valid replacements is an error, and a cyclic replacement is left unreplaced instead of failing. Local and global string replacements can chain.
-- Processed files must be valid UTF-8. Line endings are preserved unless the `line_separator` flag sets one.
+- `//$ my_swap` consumes the selected scope and substitutes a registered value. Use `swaps["my_swap"]` in preprocessing configuration, with values chosen per node.
+- Parameterized swaps accept arguments after the ID. Check placeholder numbering, quoting and argument order; text needed after substitution belongs outside the consumed scope.
+- A small local alternative can use `//$ if >=1.21 '.method1()' else '.method2()'` on both lines. Do not nest directives inside swap payloads; 0.10 ignores them with a warning.
+- Both lines support scoped local replacements. On 0.10 use `//~ if >=1.21 'A' -> 'B' as id` and later `//~ !id` for a named region. `as _` cannot be disabled later.
+- For filtering, ambiguity, direction, Perl syntax and overlapping rules see [controller and replacements](controller-and-replacements.md). Preview composition is not stable behavior.
 
-## Default file formats
+## Default handler inventory [5][21]
 
-| Style | 0.9.8 `[source]` | Added in 0.10 `[source]` |
+| Style | 0.9.8 | Added in 0.10.x |
 | --- | --- | --- |
-| `//` and `/* */` | `java`, `scala`, `sc`, `groovy`, `gradle`, `json5` | — |
+| Java-like | `java`, `scala`, `sc`, `groovy`, `gradle`, `json5` | — |
 | Kotlin nested comments | `kt`, `kts` | — |
 | Shaders | `fsh`, `vsh` | `glsl` |
-| `#` comments | `cfg`, `aw`, `accesswidener`, `ct`, `classtweaker`, `yml`, `yaml` | `toml`, `properties` |
-| XML comments | — | `xml`, `html`, `htm`, `xhtml`, `svg`, `xsd`, `xsl` |
-| No comments (replacements only) | — | `json`, `mcmeta`, `txt`, `md`, `csv` |
+| Hash comments | `cfg`, `aw`, `accesswidener`, `ct`, `classtweaker`, `yml`, `yaml` | `toml`, `properties` |
+| XML-style | — | `xml`, `html`, `htm`, `xhtml`, `svg`, `xsd`, `xsl` |
+| Replacements only | — | `json`, `mcmeta`, `txt`, `md`, `csv` |
 
-- On 0.9.x `.properties` is not handled even though the FAQ lists it: `#?` conditions in it are copied verbatim `[probe]`. Register it with `stonecutter handlers { inherit("aw", "properties") }`.
-- On 0.10 global replacements also apply to the newly registered formats, including the comment-less ones (`.json`, `.toml`, `.txt` confirmed `[probe]`); unregistered extensions are left alone. Before upgrading, search resources for every global replacement key, then scope the replacement with an identifier or an `exclude()` filter where a data file must keep the old text.
-- Reuse a handler with `inherit("aw", "your_extension")` before writing an ANTLR-backed custom handler. Custom scanner, commenter, and format APIs changed on 0.10 `[changelog]`; an addon or hand-written handler needs a port.
+- `.json` is not `.json5`. A replacements-only handler does not make comment directives legal in JSON. Validate both the loader input and packaged result.
+- On 0.9.8 `.properties` is not processed by default despite FAQ examples. Use `stonecutter handlers { inherit("aw", "properties") }` for hash comments. Revisit this on upgrade.
+- Prefer inheriting compatible syntax to a custom scanner. On 0.10.1 Groovy `stonecutter.handlers.configure(['kt', 'kts']) { ... }` accepts an extension list. Keep custom strategies version-matched.
+- Processed 0.10 inputs must be UTF-8. Unset `line_separator` preserves line endings. Check final newline differences before attributing a diff to semantics.
 
-## Excluding and disabling files
+## Three different kinds of filtering
 
-- File filters (`filters` / `files`) are exclusion-only on both lines: an `include` there is reported at build time and can have undefined side effects `[wiki]`. Replacement filters are a separate API and do support `include()`.
-- 0.9.x: `stonecutter.filters.exclude("java/com/example/Bad.java")`, relative to each `src/<source-set>/` `[wiki]`.
-- 0.10: `stonecutter.files.exclude("com/example/Bad.java")`, relative to every source directory of every source set, so the `java/` or `resources/` segment must be dropped `[changelog]`. A pattern carried over unchanged silently matches nothing.
-- 0.10 `files.disable(direction, patterns)` comments the file out with a `stonecutter-disabled` marker and removes it from the build `[wiki]`. Prefer it to a whole-file condition for version-only classes; it is not a substitute for excluding an overridden shared file.
-- 0.10 also processes source directories outside `src/<set>/` as long as they sit in the node project directory and not its build directory `[changelog]`. Re-check custom `srcDir` wiring after an upgrade.
+1. Skip preprocessing, preserve the input: on 0.9.x use `stonecutter.filters.exclude("java/com/example/Bad.java")` relative to the source set. On 0.10 use `stonecutter.files.exclude("com/example/Bad.java")` relative to each source directory.
+2. Omit a file from a particular build: on 0.10 use `files.disable` inside the node's Stonecutter block. True disables; false re-enables.
+3. Limit a single replacement: `include` and `exclude` on that replacement, not on the entire source pipeline. Test matching and nonmatching files.
 
-## Files a loader reads early
+```kotlin
+stonecutter {
+    files.disable(current.parsed < "1.21", "com/example/compat/")
+}
+```
 
-- Use `sc.process(input, output)` only for files a loader consumes before ordinary source/resource processing; it is expensive and not cached like normal generation.
-- With Fabric Loom interface injection, point `loom.fabricModJsonPath` at the shared valid JSON file. Unprocessed placeholders must still leave valid JSON.
-- Treat access wideners and transformers as build inputs: loader artifact tasks must run after `stonecutterGenerate` and read the node's effective file.
+- A disabled comment-capable source can remain on disk with `stonecutter-disabled`. Check the compiled class and JAR, not merely file existence. Do not use this as a consumer-side override exclusion.
+- The wiki warns against file-level includes, while 0.10.1 `StonecutterFiles` exposes `include`. Do not rely on an error: a build may succeed while changing which inputs are transformed. Prefer explicit exclusions and verify outputs.
+- Match patterns across main, client, test and resource roots. On 0.10 even custom source directories outside `src/` may qualify when inside the node project but outside its build directory.
+
+## Early loader inputs
+
+- Use `sc.process(input, output)` only for early consumers that cannot wait for normal processing. Avoid paying manual processing cost for every file.
+- For Loom interface injection point `loom.fabricModJsonPath` at valid shared JSON. Keep placeholders syntactically valid before expansion.
+- For access wideners and transformers trace the actual consumer and its generation dependency. Compare the path consumed by the loader with the packaged resource.
+
+## Verification
+
+Invoke `./gradlew build` through `terminal` after a separate switch. Use `read_file` on the generated counterpart and inspect both JARs. Repeat in the reverse active state; check the intended class is present only where supported.
+
+## Sources
+
+- [4] https://stonecutter.kikugie.dev/blog/changes/0.10
+- [5] https://codeberg.org/stonecutter/stonecutter/commit/4249ee81211a588e47c16f08381a197e6b75ab23
+- [17] https://stonecutter.kikugie.dev/wiki/v2/reference/syntax/replacements
+- [18] https://stonecutter.kikugie.dev/wiki/v2/reference/syntax/conditions
+- [19] https://stonecutter.kikugie.dev/wiki/v2/reference/syntax/scopes
+- [20] https://stonecutter.kikugie.dev/wiki/v2/reference/syntax/swaps
+- [21] https://stonecutter.kikugie.dev/wiki/v2/reference/gradle-api/custom-formats
+- [23] https://stonecutter.kikugie.dev/wiki/v2/reference/gradle-api/version-operations

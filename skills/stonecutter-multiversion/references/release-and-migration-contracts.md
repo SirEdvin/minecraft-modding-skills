@@ -1,55 +1,75 @@
-# Release and migration contracts
+# Migration evidence and release contracts
 
-Stonecutter decides which sources a node compiles. It does not decide which artifact a loader toolchain publishes, which coordinates consumers resolve, or whether tests ran. Verify those contracts separately every time the tree, the plugin version, or the release wiring changes.
+## Choose a release line [1][8][9][10]
 
-## Choosing a Stonecutter version
+- Use `web_extract` on the portal, release metadata and snapshot metadata separately. Record the effective plugin pin, proposed target, review date and implementation commit. The highest version in a combined list may be experimental.
+- Check the version's module metadata for `org.gradle.jvm.version` and its source for the Gradle floor. A template's wrapper and a loader's Java toolchain are not the plugin's minimums.
+- Read intervening changelogs, including reversions before release. If rendered wiki tabs collapse versions, use the matching `_versions` files under `docs/wiki/v2/` in the documentation repository.[6]
+- For a source inspection distinguish published artifacts from branch tips. For a build distinguish synthetic Gradle probes from loader, game and release validation.
 
-Check the published metadata, not the wiki's default page or a template's pin:
+## Reconstruct the migration baseline
 
-- Plugin Portal: https://plugins.gradle.org/plugin/dev.kikugie.stonecutter and `https://plugins.gradle.org/m2/dev/kikugie/stonecutter/maven-metadata.xml`
-- Stable channel: https://maven.kikugie.dev/releases/dev/kikugie/stonecutter/maven-metadata.xml
-- Prerelease channel: https://maven.kikugie.dev/snapshots/dev/kikugie/stonecutter/maven-metadata.xml
-- Changelog and wiki sources: https://codeberg.org/stonecutter/docs (`changelogs/`, `docs/wiki/v2/`)
-- Implementation: https://codeberg.org/stonecutter/stonecutter
-- Official templates: https://codeberg.org/stonecutter (`template-fabric`, `template-neoforge`, `template-multiloader`)
+1. Pin each old game line to a known revision. Map modules to branches and nodes by settings and effective loader, not names alone.
+2. Inventory production sources, resources, metadata, access files, test fixtures and publishing logic separately. Count matched, changed, added and removed paths programmatically using `execute_code`.
+3. Resolve the effective input tree for every node. Include inactive generated files and overrides; do not compare only shared active text. Check source archives too.
+4. Identify every semantic change independently of conditional formatting. Cover each behavior difference on an affected node. Do not remove loader behavior merely to make a unit test pass.
+5. Keep old Maven coordinates, capabilities, dependencies, JVM/loader attributes, published variants, fixtures and source artifacts unless the migration explicitly changes the public contract.
+6. Compare effective POM, Gradle module metadata and production archives, not just filenames. Give internal projects unique identities even where public coordinates must stay stable.
 
-Rules:
+## Verify generation and resource inputs
 
-- The prerelease channel sorts higher than stable. Never pin an alpha or beta because it is the newest entry.
-- Requirements are in the artifact, not the prose: read `org.gradle.jvm.version` in the version's `.module` file for the launcher JVM, and the Gradle floor in the version's source JAR. A changelog can lag or describe a prerelease state that the final release reverted.
-- The wiki stores per-version snippets (`_versions/<topic>.<from>-<to>.md` in the docs repository). When the rendered site is unavailable or returns a bot challenge, read that repository instead of summarizing the error page.
-- Record the commit you read. A branch head can already describe unreleased behaviour.
-- A template shows one working combination of Stonecutter, Gradle, and loader plugins at its commit. Use it to find compatible companion-plugin versions, not as proof for your loader matrix.
+- Switch and build separately. Verify a branch that imports common sources depends on the right common generation task, especially when inactive.
+- A same-path override can require exclusion of the shared copy from Java, Kotlin, resource and aggregate source views. Exercise the override node both active and inactive.
+- For access wideners and transformers verify which path the loader artifact task consumes. Preserve generation dependencies. Serialize only proven conflicting consumers.
+- Ensure expanded metadata depends on the full expansion map and the script supplying it. Change one input in an isolated copy, rebuild **without** `clean` or `--rerun-tasks`, and inspect the resulting descriptor.
+- Compare contents after reverting that input. An up-to-date task can still have undeclared inputs. A clean-only pass hides invalidation failures.
+- Check generated mixins, nested JARs, class tweakers, language files and loader entrypoints in the production binary. Resource transformations can differ between source and distribution.
 
-## Migration audit workflow
+## Check the test harness before trusting green output
 
-Use when sources move into a Stonecutter tree, between layouts, or across a plugin line.
+- Inspect each test source set, matching main outputs, fixture dependencies, loader registration, mixin metadata and mandatory runtime mods. Compile classpath presence does not establish runtime loading.
+- Derive native fixture dependency ranges from central library versions. A stable floor such as `[2.0.0,)` can reject `2.0.0-rc.1` during bootstrap. Fix the declared range; do not bypass validation.
+- Isolate or archive previous reports. Require a new report from the current invocation, nonempty executed cases, zero unexpected failures/errors, and counts consistent with the cases. Count optional skips separately.
+- Treat `NO-SOURCE`, skipped suites, stale reports and startup exits without discovery separately from passes. A launcher exit code alone is insufficient.
+- Run discovered client, dedicated-server and GameTest tasks with bounded timeouts. Use `read_file` for bounded diagnostics. Report what did not run.
+- Keep cheap Gradle configuration probes distinct from runtime acceptance.
 
-1. Pin the pre-migration revision for each supported game version. Map old module paths to each branch/node, apply full-file override precedence, and compare all production sources and resources, not only the active node. Count matched, changed, added, and removed files programmatically, and keep build/test-only differences apart from gameplay or API changes.
-2. Check generated inactive sources and the active source roots independently. A full-file override must exclude the same shared relative path from Java, Kotlin, resources, `allJava`, and `allSource`. Verify sources JARs as well as classes; one active state is not enough.
-3. Preserve the consumer ABI: unique internal module identities, existing public Maven coordinates, dependency capabilities, JVM and loader attributes, test fixtures, and source artifacts. Inspect the real POM, module metadata, and packaged JARs of every node.
-4. Treat access wideners and transformers as build inputs. Order loader artifact generation after `stonecutterGenerate`, resolve the node's effective file, and serialize artifact generation only where the loader tool needs it.
-5. Track the whole metadata expansion map and the shared build script as resource-task inputs. Prove that changing a raw dependency value regenerates metadata without `clean` or `--rerun-tasks`, and read the output. An up-to-date task says nothing about whether its placeholder values are still right.
-6. A port that compiles can still drop semantics. For every production file that changed, name the behaviour difference and cover it with a test on the affected node; do not weaken production behaviour to make a plain unit test loader-aware.
-7. Check test bootstrap dependencies, source-set outputs, and fixtures. A test source set's output does not imply the matching `main` output is on its classpath, and a loader run needs every mandatory mod loaded, not just on the compile classpath.
-8. Delete the exact previous test report before a run. Require a newly created report, at least one executed non-skipped test, zero failures and errors, and consistent declared/actual counts. Some loader startup failures exit zero. Count expected optional skips separately from passes.
-9. Run Gradle with `--no-daemon`, bounded timeouts for game processes, and redirected logs. Build every node with each active state, reset to the VCS node, and inspect the source diff for preprocessing churn.
+## Verify shared convention plugins
 
-## Build and publication contracts
+1. Build the candidate with its own wrapper. A composite can accidentally run it under an incompatible consumer Gradle version.
+2. If a local publication is authorized, isolate it to a disposable file-based Maven repository. Inject that repository and the candidate pin only into a disposable consumer.
+3. Check plugin resolution and the consumer's effective tasks, metadata and archives. Do not commit machine-local repositories or change the toolkit wrapper merely to work around a composite.
+4. Do not pin normal consumers to unpublished candidates. Check existing public versions per game line before recommending adoption.
 
-- **Inventory first.** Before promising an all-version release, enumerate the expected artifacts (library × game version × loader, binaries and sources) from settings and publishing configuration. A root release plugin does not prove every leaf is attached.
-- **Select the production artifact per loader toolchain.** The task named `jar` is not always the file players or consumers need: remapping toolchains produce the distributable from a separate remap or reobfuscation task and may write the development JAR to a different directory, while non-remapping toolchains publish `jar` directly. Resolve each node's artifact from the loader plugin's designated task and its declared outputs, and confirm the file with the node's manifest attributes.
-- **Trace the release task.** Follow the actual release task's dependencies and attachment selection, run it with `--dry-run`, and compare the graph with the inventory. A configuration failure leaves the graph unverified; it does not show the task is absent. A dry run is neither a build nor an upload test.
-- **Require unique filenames and complete coverage**, then compare digests of the published assets with the locally selected files. A ZIP that opens is not evidence it is the right node's artifact.
-- **Derive metadata ranges from the central version values.** A dependency range hard-coded to a stable floor rejects a prerelease of the same version and can stop a loader before any test runs. Fix the metadata; do not bypass validation.
-- **Versions and tags.** Read centralized versions and existing remote tags/releases before choosing a version. Never reuse a version or overwrite published assets. After publication read back the exact release and verify every expected version/loader asset instead of trusting the Gradle exit code.
-- **Order concrete publishing tasks** with the controller's ordering API when the destination cares about upload order, not the umbrella task that delegates to them.
-- **Report four states separately:** migration/runtime acceptance, current-checkout buildability, release-task coverage, and actual public publication. Earlier acceptance does not certify a fresh release preflight.
+## Inventory releases before invoking anything public
 
-## Verifying a shared convention plugin
+- Derive expected library × game version × loader tuples from live registration and publication filters. Include source artifacts separately where promised. A common artifact may have its own coordinates.
+- Record each expected tuple, task path, output provider, local file, intended attachment name, destination, tag and digest. Require unique filenames wherever destinations flatten paths.
+- Read the actual release task and attachment selection. A root plugin or `buildAndCollect` task is not proof every leaf is uploaded.
+- Invoke `./gradlew tasks --all` through `terminal`. For a known trusted task, use Gradle's `--dry-run` before any authorized publication. Configuration still runs; this is not a sandbox.
+- Treat configuration failure as an unverified graph, not an absent task or a retroactive failure of an earlier migration. Diagnose the first exception before repeating probes.
+- Compare graph coverage **and** resolved attachment files. A dry run executes neither a real build nor an upload; it cannot establish asset contents.
 
-When nodes apply an in-house convention or toolkit plugin, build that plugin with its own wrapper, publish the candidate to a scratch file-based Maven repository, and inject repository and version into a disposable consumer with an init script. A composite build runs the toolkit's build logic under the consumer's Gradle, which can fail in legacy loader tooling even when the separately built plugin works. Do not raise the toolkit's wrapper or commit a local repository to get past that, and do not pin consumers to an unpublished candidate.
+## Select the production archive
 
-## Evidence levels
+| Toolchain | Candidate to verify |
+| --- | --- |
+| Remapping Fabric | `remapJar` and appropriate remapped sources |
+| Non-remapping Fabric from 26.1 | `jar` and `sourcesJar` |
+| Loom compatibility shim | `loomx.modJar` and `loomx.modSourcesJar` |
+| Legacy ModDevGradle Forge | Inspect `reobfJar`; `jar` can be a development output |
+| NeoForge | Inspect `jar` and actual outgoing production variant |
 
-Source equivalence, compilation, unit tests, loader-run tests, and interactive gameplay are different levels of evidence. State which one a claim rests on, and name what was not run.
+- Verify real providers and publication variants over this table. A development JAR under `build/devlibs` is not interchangeable with the reobfuscated production output in `build/libs`.
+- Check loader descriptors and nested dependency versions. Manifest node/plugin attributes, when enabled, establish provenance but not loader compatibility.
+- Check centralized version properties, live branch tips, remote tags, pre-existing releases and post-tag hotfixes. Never silently reuse versions, replace assets or publish on the strength of a review request.
+- Confirm ambiguous destination or version with the user. After explicit publication read back each exact release, asset list and digest against the selected local archive. Treat Maven and mod-hosting destinations independently.
+- Distinguish migration acceptance, current checkout buildability, release-graph coverage and actual remote publication in the handoff.
+
+## Sources
+
+- [1] https://plugins.gradle.org/plugin/dev.kikugie.stonecutter
+- [6] https://codeberg.org/stonecutter/docs/commit/9fcc1ea0201e7d9c88c234fbaec04af9ebc98984
+- [8] https://plugins.gradle.org/m2/dev/kikugie/stonecutter/maven-metadata.xml
+- [9] https://maven.kikugie.dev/releases/dev/kikugie/stonecutter/maven-metadata.xml
+- [10] https://maven.kikugie.dev/snapshots/dev/kikugie/stonecutter/maven-metadata.xml
