@@ -1,82 +1,93 @@
-# Upgrading Stonecutter 0.9.8 to 0.10
+# Upgrading from 0.9.8 through 0.10.1
 
-0.10 is a toolchain and preprocessing migration, not a patch bump. Do it as its own change: never together with adding or removing a node, a loader upgrade, or a dependency API migration, because each of those also moves generated sources and you lose the ability to attribute a diff.
+## Choose the change [1][3][4]
 
-## Requirements
+- Check the settings plugin pin, including plugin management, aliases and convention builds. Do not infer the version from the wrapper or a wiki page.
+- 0.9.8: Gradle 9.0+, Java 21+ for Gradle. The parameter-ID annotations help IDEs; they do not enable 0.10 APIs.
+- 0.10: Gradle 9.7.0+, Java 25+ for Gradle, Kotlin 2.4 for code compiled against the plugin. Gradle supplies Kotlin for ordinary Kotlin DSL scripts.
+- 0.10.1: same floor. Prefer this patch over base 0.10 for the regression cases below. There is no need to opt into 0.11 to get these fixes.
+- Do not turn a patch update into a loader port, a new support matrix, or a switch to an alpha.
+- Stay on the current line if a contributor, CI job, IDE, loader or convention plugin cannot meet the floor or is mid-release. Test the combination, not just the minimum version number.
+- A Java 25 Gradle JVM does not require Java 25 bytecode in a Java 17 or 21 mod. Preserve node toolchains, release targets and run configurations.
 
-| Requirement | Evidence |
+## Establish a baseline
+
+1. Start from the VCS project in an isolated checkout. Record the initial diff, resolved properties (redact secrets), task paths and production JAR entries per node.
+2. Invoke through `terminal`, each line separately:
+
+   ```bash
+   ./gradlew --version
+   ./gradlew projects
+   ./gradlew tasks --all
+   ./gradlew build
+   ```
+
+3. Inspect both launcher and daemon JVM; check IDE Gradle JVM, daemon criteria and CI setup too. Set `JAVA_HOME` to the intended JDK when needed. A JVM 25 dependency-resolution error occurs before Java compile tasks can select a toolchain.
+4. Raise wrapper and Gradle JVM first, while still on 0.9.8. Rebuild; isolate loader/plugin incompatibility here. Prior 0.9.8 and 0.10 builds worked on Gradle 9.9.1 with Java 25, not a guarantee for every plugin.
+5. Update the pin and compatible addons. Compare discovery with baseline before touching sources. For 0.10 → 0.10.1 go straight to patch checks once the baseline is recorded.
+
+## Migration diagnostics [4][5]
+
+| Symptom | Action |
 | --- | --- |
-| Gradle launched on Java 25 or newer | Module metadata declares `org.gradle.jvm.version = 25` `[source]`. On Java 21 plugin resolution fails with `Dependency requires at least JVM runtime version 25` `[probe]` |
-| Gradle 9.7.0 or newer | The plugin checks it and fails with `Stonecutter requires at least Gradle 9.7.0` `[probe]` |
-| Kotlin 2.4 | Supplied by Gradle: the 9.7.0 distribution ships Kotlin 2.4.0, 9.5.0 ships 2.3.20 `[probe]`. Build scripts need no Kotlin change. Only code that uses Stonecutter as a library must compile with Kotlin 2.4 `[changelog]` |
-| Kotlin DSL | Default. Groovy scripts need `kotlinController = false` plus `centralScript`, or the `hard_mode` flag `[wiki]` |
-| Node toolchains | Unchanged: keep each node's own toolchain. Fabric, Forge, and NeoForge nodes targeting Java 17 and 21 compile to their own class-file level under a Java 25 launcher `[probe]` |
+| `No type arguments expected` on property `get` | Use `getAs<T>` for typed values. `get` and `[]` now return strings. |
+| Missing version-specific Gradle property | Fallback uses `providers.gradleProperty`, not node extras. Use structured data or read the native node property explicitly. |
+| Plugin cannot see a structured key during application | Check timing and `expose_properties`; declare the value where the consuming plugin reads it. |
+| `compileJava` or source sets absent | Apply `java` or the appropriate loader plugin in the node, not the controller. |
+| Resources now change during switching | Inventory global replacements, `.properties`/TOML directives, XML and comment-less handlers. Narrow matches; remove redundant handler registration. |
+| Pattern misses files | Move `filters` to `files`; use source-directory relative paths, dropping `java/` or `resources/` where appropriate. |
+| Custom source roots unexpectedly processed | Check node-local roots outside `src/` and the configured build directory. Audit generated inputs separately. |
+| Invalid bytes or syntax in disabled code | Processed text must be UTF-8. Disabled scopes are still processed. Fix or intentionally exclude the input. |
+| Missing `stonecutterPrepare` | Inspect the actual generation consumer; use `stonecutterGenerate` for a required main-source dependency. |
+| Unexpected alias | Replace the presence-based `no_short_extension` with `dev.kikugie.stonecutter.short_extension=false` to disable it. |
+| Flag constant missing | `APPLY_PLUGIN_TO_NODES` became `AUTO_APPLY_PLUGIN`; property suffix `auto_apply_plugin` remains. |
+| Tooling fails to load models | Check `schema` in `tree.json`, `branch.json`, `node.json` under `build/stonecutter-cache`. 0.10 uses schema 2; older data is schema 1. |
 
-Pick any Gradle from 9.7.0; 9.7.0 and 9.9.1 are confirmed with 0.10 `[probe]`. Move the wrapper and launcher JDK before the plugin: 0.9.8 runs on Gradle 9.9.1 with a Java 25 launcher `[probe]`.
+## Separate cleanup from required fixes
 
-The launcher requirement applies to every environment that configures the build: contributors' machines, IDE Gradle JVM, and each CI job. In CI install toolchain JDKs first and the launcher JDK last, or set `JAVA_HOME` explicitly, and check the Gradle startup line rather than assuming.
+- Migrate predicate `dependencies` to `targets`. These are version comparisons, not Gradle dependency declarations.
+- Controller `current` becomes `active`; node scripts still use `current`. Do not replace every occurrence.
+- Replace controller `tasks.named` aggregation with `tasks.names` returning task paths. Do not mechanically change Gradle's own task API.
+- The controller plugin block is redundant under default auto-application; retain the settings plugin. Keep explicit configuration where auto-application is disabled.
+- Check whether a tool depends on `dev.kikugie:stonecutter-model` or `dev.kikugie:stonecutter-annotations`. Their Java 17 compatibility does not lower the Gradle plugin JVM floor.
+- Custom handlers: check `ConfigurationRegistry` as the first strategy argument, document-based scanner creation and `JavaLikeCommentingStrategy`. Compare the pinned API before porting.
+- Isolated Projects support in Stonecutter does not certify third-party plugins or cross-project configuration in your build.
 
-## Order of work
+## Patch checks: 0.10 → 0.10.1 [4][5]
 
-1. Start green: all nodes built on the current pin, sources reset to the VCS node, clean `git status`. Save `./gradlew projects` output, each node's resolved property values, and the file list of each built JAR.
-2. Raise the Gradle wrapper to 9.7+ and the launcher to Java 25 while still on 0.9.8. Build all nodes. This isolates loader-plugin and convention-plugin incompatibilities with the new Gradle or JVM from Stonecutter changes. Stop here if a loader toolchain fails; that is a blocker to resolve first, not something to patch around.
-3. Bump Stonecutter and every plugin that integrates with it (loader compatibility shims, Stonecutter addons) to releases that support 0.10.
-4. Apply the mandatory edits below until `./gradlew projects` configures, then compare the node list and resolved property values with step 1.
-5. Run a switch round trip to another node and back. Commit any one-time formatting normalization separately, then repeat the round trip and require a zero diff.
-6. Build all nodes with each node active, run real tests, and compare JAR file lists with step 1. Look specifically at resources.
-7. Update CI and contributor documentation for the launcher JDK.
-
-## Mandatory edits
-
-| Symptom or risk | Fix |
+| Regression | Check the observable result |
 | --- | --- |
-| `No type arguments expected for 'fun get(name: String): String'` `[probe]` | `sc.properties.get<T>()` → `getAs<T>()`; use `sc.properties["..."]` or `get` for strings |
-| `compileJava` not found, no source sets `[probe]` | Stonecutter no longer applies `java` to nodes. Apply `java` or the loader plugin in the node script |
-| A value from `versions/<project>/gradle.properties` is `null` through `sc.properties` `[probe]` | The fallback is now `providers.gradleProperty` (root file only). Move the value into structured properties or read it with `project.property` |
-| A plugin in the node `plugins {}` block reports a missing project property that lives in a structured file `[probe]` | Upgrade that plugin to a 0.10-aware release, or declare the value where it reads it |
-| Global replacement now rewrites `.json`, `.toml`, `.txt` resources `[probe]`, and through the same new default handlers `.md`, `.csv`, `.mcmeta`, `.properties`, XML `[source]` | Search resources for every replacement key; add `exclude(...)` or an identifier where data must keep the old text |
-| `#?` comments in `.properties` `[probe]` and `.toml` `[source]` are now evaluated | Make them valid conditions or exclude the file. Remove a hand-registered handler for a now-default extension |
-| File filter no longer matches | Patterns are relative to each source directory: drop the leading `java/` or `resources/`; move from `filters` to `files` `[changelog]` |
-| A task depends on `stonecutterPrepare` | That task no longer exists `[probe]`; depend on `stonecutterGenerate` |
-| `sc` alias unexpectedly present or absent | `no_short_extension` (presence disables) became `short_extension=false` `[changelog]` |
-| Script code referencing `StonecutterFlag.APPLY_PLUGIN_TO_NODES` | The constant is `AUTO_APPLY_PLUGIN`; the `auto_apply_plugin` property is unchanged `[source]` |
-| Non-UTF-8 source or resource fails processing | Convert to UTF-8 `[changelog]` |
-| Preprocessing error inside code that is commented out for every node | Disabled scopes are now checked. Fix or delete the dead branch `[changelog]` |
-| Addon, custom file handler, or tool reading `build/stonecutter-cache` breaks | Handler API and model schema changed (schema 2, separate `stonecutter-model` artifact) `[changelog]`. Port or upgrade it |
+| Root-branch lookup | In a flat node script verify `check(sc.tree.node(sc.node.hierarchy) == sc.node)`. Include a named branch if the real tree has one. |
+| Line scope captures later comments | Put an ordinary comment after a disabled statement; enable it, then invert. Only the intended statement should change state. Inspect both generated and shared sources. |
+| Replacement at EOF | Compare the final token with and without a terminal newline. Check for a later valid match following a rejected overlap. Round-trip both directions. |
+| Parallel configuration on Gradle 10 | Reproduce on the project's actual Gradle and parallel settings before removing serialization workarounds. Not an instruction to upgrade Gradle. |
+| String matcher optimization | Benchmark representative clean and incremental builds separately. A matcher speedup is not an end-to-end build guarantee. |
 
-## Deprecated but still working
+Groovy additions on 0.10.1, not safe to assume on base 0.10:
 
-These still work on 0.10; migrate them in a follow-up, not as part of the bump, so the bump stays reviewable.
+```groovy
+def props = stonecutter.properties
+def parsed = stonecutter.current.parsed
+assert 'mod.id' in props
+assert props['mod.id'] == 'example'
+assert parsed('>=1', '<3')
+```
 
-- `dependencies` → `targets` (deprecation warning `[probe]`).
-- `stonecutter.tasks.named(...)` → `tasks.names(...)` (deprecation warning `[probe]`).
-- `filters` → `files` (deprecated `[source]`); mind the changed base directory.
-- Controller `stonecutter.current` → `stonecutter.active` (deprecated `[changelog]`).
-- `plugins { id("dev.kikugie.stonecutter") }` in the controller is a no-op without a warning `[probe]`; remove it.
-- `project.property("structured.key")` keeps working without a warning through `expose_properties` `[probe]`; move to `sc.properties` before turning that flag off.
+- Example assumes the declared property and a version within the interval. Multiple predicates must all match.
+- `tree['']` selects the root branch; `tree[branch.getHierarchy()]` selects a branch. `tree.node(node.hierarchy)` resolves a node instead.
+- Upstream `GroovyCompatibilityTest` also covers indexed flag reads/writes and `handlers.configure` with one extension or a list. Recheck Groovy DSL overload selection if moving between patches.
 
-## Contracts that did not change
+## Acceptance and rollback
 
-Keep existing safeguards for these; 0.10 does not make them unnecessary `[probe]`.
+1. Run switch, build and reset as separate invocations. Compare actual file changes with the original VCS state. Keep one-time formatting normalization separate from semantic edits.
+2. Repeat a round trip after normalization. Require a zero unexpected diff including file-backed active state. A reset is not an undo command.
+3. Build from each relevant active position. Check duplicate classes in overlays, resource entries, class-file targets, test discovery and artifact identities against baseline.
+4. Recheck deleted generated files, incremental rebuilds, apostrophes, nested scopes and unmatched swaps before retiring workarounds. Do not assume a changelog item fixes every configuration.
+5. On failure, isolate wrapper/JVM, plugin, DSL and transformation changes separately. Restore the last compatible pin and matching scripts and inputs together, preserving user edits.
 
-- Task names `Set active project to ...`, `Refresh active project`, `Reset active project`.
-- Switching and compiling in one Gradle invocation still fails implicit-dependency validation.
-- A full-file override in `versions/<project>/src/` still collides with the shared file while that node is active. Keep the consumer-side exclusion.
-- A switch round trip is byte-identical once the sources are in 0.10 formatting.
+## Sources
 
-Loader artifact tasks are still documented to need an explicit dependency on `stonecutterGenerate` `[wiki]`; the probe builds kept that wiring and were not run without it, so do not remove it on the strength of the upgrade.
-
-Fixes listed in the changelog for deleted generated files, incremental processing, unmatched swaps, and apostrophes are `[changelog]` only. Test the affected path before deleting a local workaround.
-
-## Adopt or stay
-
-Stay on 0.9.8 while any of these holds:
-
-- a loader, convention, or publishing plugin in the build is not verified on Gradle 9.7+ with a Java 25 launcher;
-- contributors or CI cannot provide Java 25 for launching Gradle;
-- the project is mid-release or mid-migration, so preprocessing changes cannot be reviewed in isolation;
-- an addon or custom handler has no 0.10 port.
-
-Adopt 0.10 when the build is otherwise quiet and at least one holds: a new project or template with no legacy constraints; a concrete need for a 0.10-only feature (conditional file disabling, named or filtered replacements, cross-branch inheritance, Isolated Projects); or the build already runs on Gradle 9.7+ and Java 25 for another reason.
-
-Before either decision re-read the changelog from the pinned version through the target, including reversions in later entries: prerelease notes describe removals that the final release restored.
+- [1] https://plugins.gradle.org/plugin/dev.kikugie.stonecutter
+- [3] https://stonecutter.kikugie.dev/blog/changes/0.9
+- [4] https://stonecutter.kikugie.dev/blog/changes/0.10
+- [5] https://codeberg.org/stonecutter/stonecutter/commit/4249ee81211a588e47c16f08381a197e6b75ab23

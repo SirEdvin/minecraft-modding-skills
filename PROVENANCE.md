@@ -180,3 +180,17 @@ Probe builds, all in disposable copies with `--no-daemon`:
 - A scratch copy of a four-node flat Fabric/Forge/NeoForge template project moved to 0.10 on Gradle 9.9.1 with a Java 25 launcher: configuration, full build of all four nodes, and a switch/reset round trip. It needed one accessor edit and a newer loader-compatibility plugin; nothing was committed to that project.
 
 Not exercised: Groovy DSL, Isolated Projects, custom file handlers, PCRE replacements, file disabling, IDE integration, game runtimes, and publication. Statements about those carry `[changelog]`, `[wiki]`, or `[unverified]` labels in the package.
+
+## Stonecutter 0.10.1 and separate 0.11 preview (2026-12-14)
+
+The 0.4.0 package distinguishes the [Plugin Portal](https://plugins.gradle.org/plugin/dev.kikugie.stonecutter) and [release Maven metadata](https://maven.kikugie.dev/releases/dev/kikugie/stonecutter/maven-metadata.xml) (0.10.1) from [snapshot metadata](https://maven.kikugie.dev/snapshots/dev/kikugie/stonecutter/maven-metadata.xml) (0.11-alpha.1). This supersedes older release-selection notes, not their historical test results.
+
+- [Official docs](https://codeberg.org/stonecutter/docs/commit/9fcc1ea0201e7d9c88c234fbaec04af9ebc98984): 0.9, [0.10](https://stonecutter.kikugie.dev/blog/changes/0.10) and [0.11](https://stonecutter.kikugie.dev/blog/changes/0.11) changelogs, v2 wiki version snippets, syntax, Gradle and companion tool references.
+- [Stable source](https://codeberg.org/stonecutter/stonecutter/commit/4249ee81211a588e47c16f08381a197e6b75ab23): compared with the November 0.10 baseline, including Groovy compatibility tests, root-branch lookup, comment handling, replacements, flags and structured property resolution.
+- [Preview source](https://codeberg.org/stonecutter/stonecutter/commit/76bc0b577aa8ec5cf09dce8c05a33d9c75851937): catalog builder selection, node catalog model, CatalogTest cases and replacement composition. These are not 0.10 APIs. Both the plugin and documentation source trees carry LGPLv3 licenses; these notes are independent synthesis, not redistributed implementation code.
+- Settings, controllers and loader wiring in the official templates (all pinned to base 0.10 at review):
+  - https://codeberg.org/stonecutter/template-fabric at `23b23d5f53ae58f51573ced75aebce3619517f79`
+  - https://codeberg.org/stonecutter/template-neoforge at `090689c759032d12b081d98a190a8f1addbd4cfe`
+  - https://codeberg.org/stonecutter/template-multiloader at `3d01fb80c0b41fc431dc03cef7733ea61513e252`
+
+Evidence boundaries: the earlier 0.9.8/0.10 migration and loader results below their respective headings are historical. The new checks use disposable Gradle fixtures, not a new game or publication run. The PR records the exact exercises and exclusions. In-package numbered references point to original documentation and implementation; workflow recommendations are not guarantees of loader behavior.

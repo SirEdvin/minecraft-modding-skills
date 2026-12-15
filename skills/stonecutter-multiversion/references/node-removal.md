@@ -1,77 +1,84 @@
-# Removing a version node
+# Removing a version or loader without stranding a tree
 
-Removal touches more files than the settings line, and two orderings break the build outright. Work through the steps in order and keep each phase a separate commit so a reviewer can tell source-state churn from real deletions.
+## Determine exactly what is being dropped [13][22]
 
-## 0. Inventory before deleting anything
+- Distinguish a logical Minecraft version, a flat project such as `1.21.1-fabric`, a branch membership and a whole tree. A loader-only removal must not remove sibling loaders.
+- Use `search_files` for the project name, logical version and loader. Inspect settings, serialized setup, implicit and explicit inheritance, template redirects, `vcsVersion` and every affected controller.
+- Record `versions/<project>/` overrides, native and structured properties, Java settings, dependencies, catalogs, access files, fixture metadata, publication selectors and CI matrices.
+- Trace conditions, target versions, constants, swaps, replacement directions, file disabling and shared resource filters. Check adjacent version boundaries too.
+- Record the current active project or backing file and VCS selection per tree. A detached controller is not a request to attach a node.
+- In a trusted checkout invoke through `terminal`:
 
-Search the whole repository for the node's project name and for its logical version (they differ in flat `{version}-{loader}` layouts). Record every hit in:
+```bash
+git status --short
+./gradlew projects
+./gradlew tasks --all
+```
 
-- settings: `versions(...)`, `version(...)`, branch version lists, data-driven tree files, per-node `buildFileName` redirects, `vcsVersion`;
-- every controller's `stonecutter active` literal or active file — one per tree;
-- version overrides: `versions/<project>/` in the root branch and in every branch (`src/` overrides, `gradle.properties`, `stonecutter.properties.*`, access wideners/transformers, fixtures);
-- build logic: build scripts used only by that node, `if (version == ...)` branches, version catalogs, toolchain/Java level maps, loader plugin versions needed only by that node;
-- structured properties: tables or tagged keys for the version;
-- Stonecutter parameters: constants, targets/dependencies, swaps, and replacements whose direction compares against the removed boundary;
-- source conditionals mentioning the version or a constant that only that node set;
-- CI: build/test matrices, "for each active node" loops, JDK setup steps, cache keys, required-check names;
-- publication: publish task selectors, release asset collection, expected artifact counts, mod-platform game-version lists, metadata compatibility ranges;
-- documentation: supported-version tables, README commands, changelog.
+Save the paths, switch tasks and expected production artifacts. Stop before destructive changes if there are unrelated edits in the affected inputs.
 
-Run `./gradlew projects` and save the node list; it is the baseline for the final comparison.
+## Move state before registration
 
-## 1. Move the active and VCS state off the node first
+1. Choose a retained project ID in each affected tree, not a logical version shared by several IDs. Verify it is actually registered.
+2. While the old registration still exists, switch off a departing active project. Use the qualified controller task when other trees should remain untouched.
+3. If the VCS project is departing, set `vcsVersion` or data-file `vcs` to a retained ID with `patch`.
+4. Reset the affected attached controller to that selection, then build separately. Review the canonical source rewrite apart from deletions.
 
-Both statements must name a registered node or configuration fails for every task, including the switch tasks that would fix it (0.9.8 and 0.10 `[probe]`):
+For a single root tree retaining `1.20.1`, use discovered tasks through `terminal`:
 
-- a removed node still named by `vcsVersion` → `VCS version '<x>' doesn't match any registered subproject` on 0.9.8, `VCS project '<x>' doesn't match any registered subproject for project '<path>'` on 0.10;
-- a removed node still named by the active literal → `Version '<x>' is not registered`.
+```bash
+./gradlew "Set active project to 1.20.1"
+```
 
-So, while the node is still registered:
+After correcting the VCS selection:
 
-1. Switch every tree to a retained node with its discovered `Set active project to ...` task. In a multi-tree build an unqualified task switches all trees; confirm each controller's literal afterwards.
-2. If the node was the VCS node, set `vcsVersion` to a retained node and run `Reset active project`. This rewrites every conditional in shared sources to the new canonical state. Commit that churn alone, before any deletion, and build all nodes on it.
-3. If the node was not the VCS node, reset now and confirm a clean `git status`.
+```bash
+./gradlew "Reset active project"
+./gradlew build
+git diff
+```
 
-If the declaration was already deleted, edit the active literal (or active file) by hand to a retained node, then run `Refresh active project` so the sources match it.
+## Recover a stranded tree
 
-## 2. Remove the registration
+- `VCS project '…' doesn't match any registered subproject` on 0.10.x indicates a stale reset target. Earlier builds can say `VCS version`.
+- `Version '…' is not registered` can then surface from the controller. Fixing VCS alone does not repair the active literal.
+- Gradle must configure before it can switch. Prefer restoring the declaration temporarily, then repeat the ordered steps. Otherwise correct **both** stale selections, including a file-backed one, to retained project IDs before running `Refresh active project`.
+- Inspect the refreshed source state; a manual literal change alone does not transform files. If no node remains, this is a tree retirement, not a routine switch.
 
-- Delete the node from settings or the tree data file, plus any `buildFileName` redirect or special-case loop that names it. A redirect left behind fails with an unknown project path.
-- With branches, remove the version from the tree and from every branch that listed it explicitly.
-- Run `./gradlew projects` and `./gradlew tasks --all`: the node, its tasks, and its switch task must be gone, and nothing else.
+## Remove registrations precisely
 
-## 3. Delete version overrides and node-only build logic
+- Remove only the intended entries from `version`, `versions`, `branch` or the setup file. Re-evaluate `inherit` and wildcard membership. Deleting a local definition can expose an inherited one.
+- Remove associated `buildFileName` redirects and per-node settings loops. Protect common nodes still referenced by a retained loader.
+- Rediscover projects and tasks. A qualified leaf should disappear; a switch task can legitimately remain if another branch or tree still owns that ID.
+- Compare actual paths with the saved set minus the requested removals before touching directories.
+- Inspect each obsolete directory for unique implementations or user files. Migrate still-needed content before removing obsolete tracked inputs within scope. An orphaned directory may be silently ignored.
+- Remove node-only plugin pins, tools, properties and templates only after proving no surviving consumer. A Gradle launcher JVM can still be required after dropping a game version.
+- On the preview, check remaps and catalog fallbacks before removing an override table. A different loader may share the same logical key.
+- If one project remains, fold a sole same-path override into shared sources where appropriate. Check duplicate classes in the active state.
 
-- Delete `versions/<project>/` in every branch. Stonecutter ignores an unregistered directory, so leftovers produce no error and silently rot `[probe]`.
-- Before deleting, check whether any override there is still the only correct implementation for a retained node's neighbour range; move it rather than lose it.
-- Delete build scripts, catalogs, property tables, and plugin versions used only by the removed node. Remove the JDK or toolchain only if no retained node and no tool (including the Stonecutter launcher requirement) still needs it.
-- When a tree is left with one node, any full-file override of that node now collides with the shared file on every build `[probe]`; fold the override into shared sources.
+## Simplify preprocessing without losing behavior [4][17]
 
-## 4. Remove dead conditionals and parameters
+1. Evaluate each candidate predicate against every surviving node, including loader and target constants. Keep mixed boundaries even when the version named in the condition was dropped.
+2. For an always-true clause retain its body; for always-false remove the dead body. Check the entire chain, not each `elif` in isolation.
+3. Re-evaluate line and lookup scopes after deleting surrounding markers. On 0.10 even disabled code can contain a fatal unresolved identifier.
+4. Materialize the correct swap text before deleting its registration. Remove unused constants and targets only after their last reference is gone.
+5. A constant false replacement direction means **reverse**, not off. Verify the canonical spelling in every affected region for either fixed direction, including resources, before removing a rule.
+6. Re-check named activation, nested rules and exclusions. A second switch round trip should not introduce new changes.
 
-A condition that is constant across all retained nodes is dead weight, and on 0.10 its disabled branch is still parsed on every run, so a stale identifier there becomes a preprocessing error `[changelog]`.
+## CI and release consequences
 
-1. List candidates: search Stonecutter comments (`//?`, `/*?`, `#?`, `//$`, `//~`) for the removed version, for boundaries at or beyond it, and for constants only that node enabled.
-2. Evaluate each condition against the retained set. Always true: keep the body, delete the markers and the `else` branch. Always false: delete the branch and its commented-out body. Mixed: keep.
-3. Remove constants, targets, and swaps nothing references any more. A remaining reference fails preprocessing with `Unresolved constant '<name>'` and the file position `[probe]`, which is the signal that one was missed.
-4. For a replacement whose direction is now constant: if it is always false, delete the registration; if it is always true, confirm the sources already hold the replaced text in the VCS state, then delete it. A switch round trip must leave no diff afterwards.
-5. Do not hand-edit commented-out code to "fix" it for a version that no longer exists; delete it.
+- Update matrices, active-state loops, JDK setup, caches, compatibility metadata and support tables. Check required status names; do not silently weaken branch protection.
+- Recompute binaries and sources per remaining publication. Compare the dry-run task graph and the actual attachment selection independently.
+- Keep previously published tags and assets intact. Record the support change rather than deleting historical references.
+- Classify remaining search hits: valid sibling project, surviving boundary, shared dependency or historical mention. A blanket zero-match rule is unsafe.
 
-Keep version boundaries that still separate retained nodes even if they were introduced for the removed one.
+## Verification
 
-## 5. CI, publication, and documentation
+Compare `./gradlew projects` through `terminal` with the original inventory minus exactly the intended paths. Then build and run the surviving test suites from relevant active states, restore the intended canonical state and inspect the planned diff. A changed checkout need not be clean before commit; it must contain no unexplained switch churn.
 
-- Remove the node from every matrix and loop, then check that required-check names did not change or that branch rules were updated; a required check that no longer runs blocks merges forever.
-- Recompute the expected artifact inventory (artifact × version × loader, plus sources) and update any asserted count. Compare the release task's resolved asset list with it in a dry run.
-- Tighten metadata compatibility ranges and platform game-version lists so retained artifacts do not claim the dropped version.
-- Leave already published artifacts and tags for the removed version untouched. State the end of support in the changelog instead.
-- Update supported-version tables and example commands.
+## Sources
 
-## 6. Verify
-
-1. `./gradlew projects` matches the baseline minus exactly the removed nodes.
-2. A repository-wide search for the project name and logical version returns only history (changelog, archived reports).
-3. Build all nodes, then switch to each other retained node and build again, as separate invocations.
-4. Run `Reset active project`; `git status` is clean and the active literal equals `vcsVersion` in every tree.
-5. Run the retained nodes' real tests; a removal often deletes a fixture or bootstrap dependency another node shared.
-6. The dry-run release inventory equals the recomputed expectation.
+- [4] https://stonecutter.kikugie.dev/blog/changes/0.10
+- [13] https://stonecutter.kikugie.dev/wiki/v2/reference/gradle-api/data-driven-setup
+- [17] https://stonecutter.kikugie.dev/wiki/v2/reference/syntax/replacements
+- [22] https://stonecutter.kikugie.dev/wiki/v2/reference/gradle-api/project-model
