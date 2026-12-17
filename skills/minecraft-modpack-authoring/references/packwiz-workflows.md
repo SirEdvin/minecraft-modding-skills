@@ -173,7 +173,7 @@ Before export, record the expected paths, file identities, optional choices and 
 
 | Input | Result to check |
 |---|---|
-| Eligible Modrinth direct download | Manifest reference; inspect client/server environment and optionality. |
+| Eligible Modrinth direct download | Manifest reference; check each side's environment. Optional files stay optional, but the default-on/off preference is lost. |
 | Native CurseForge file | Manifest IDs; default-on optional becomes required. Explicitly choose `--side client` or `--side server`; default is client. |
 | Non-CurseForge input on CurseForge, or file outside Modrinth direct-download rules | May be embedded as an override. The installer cannot offer the original optional choice. |
 | Plain indexed file | Override, not automatically filtered by side. Stage side-specific trees if needed. |
@@ -191,7 +191,7 @@ Current source performs a refresh before export. Modrinth export normally restri
 After export:
 
 - require clean logs and a new parseable ZIP. Downloads can be skipped and [ZIP insertion errors](https://github.com/packwiz/packwiz/blob/dfd8b68a4796c763e25bad50265ea1f1233e24f1/cmdshared/downloadutil.go) may not propagate;
-- reconcile the manifest **plus** overrides against the expected inventory per side. Check paths, project/version/file identities, sizes and digests, resolving references against locked bytes. Reject missing, unexpected, duplicate, conflicting or failed entries;
+- reconcile the manifest **plus** overrides against the expected inventory per side. For Modrinth, combine shared `overrides/` with `client-overrides/` or `server-overrides/` for the target side. Strip the applicable prefixes before checking installed paths and collisions. Check project/version/file identities, sizes and digests against locked bytes. Reject missing, unexpected, duplicate, conflicting or failed entries;
 - import into a clean launcher profile;
 - verify selected Minecraft/loader versions;
 - verify optional and side-only files;
