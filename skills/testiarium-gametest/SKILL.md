@@ -2,9 +2,9 @@
 name: testiarium-gametest
 description: Build cross-loader GameTests with Testiarium.
 license: MIT
-compatibility: Minecraft 1.20.1 with Java 17 and Forge 47.x/Fabric; Minecraft 1.21.1 with Java 21 and NeoForge 21.1.x/Fabric.
+compatibility: Minecraft 1.20.1 with Java 17 and Forge 47.x/Fabric; Minecraft 1.21.1 with Java 21 and NeoForge 21.1.x/Fabric. Pinned build requires a Gradle JVM of 21 or newer.
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   author: Hermes
 ---
 
@@ -14,7 +14,8 @@ Use this skill for the Testiarium cross-loader GameTest framework. Testiarium su
 
 ## First Checks
 
-- Confirm the Minecraft line before changing code: 1.20.1 uses Java 17 and Forge 47.x/Fabric, while 1.21.1 uses Java 21 and NeoForge 21.1.x/Fabric.
+- Confirm the Minecraft line before changing code: 1.20.1 uses Java 17 and Forge 47.x/Fabric, while 1.21.1 uses Java 21 and NeoForge 21.1.x/Fabric. These are game/toolchain versions. Check `./gradlew --version` for the build JVM first (21+ for Stonecutter 0.9.7).
+- Before **any** client, server or CCT launch, verify a separate disposable run directory, world and report destination per run. Server startup changes time and clears test areas; never reuse gameplay worlds.
 - Identify the loader and test source sets before editing Gradle: core/shared tests should remain loader-neutral, while Forge, NeoForge, and Fabric bootstrap code belongs in their loader modules.
 - Determine which Testiarium layer is actually available. Registration, grouping, generic assertions, and reporting are in the main artifacts. Fixture commands, client helpers, structure mixins, and CC:Tweaked helpers are testmod facilities and require corresponding test-only outputs and dependencies.
 - Inspect the project's existing testmod source-set wiring and run configurations. Do not assume adding the production Testiarium artifact exposes testmod or CCT packages.
@@ -117,7 +118,7 @@ Be precise with their scopes:
 
 Apply `@TestGroup("name")` to a class or method. A method annotation overrides its class annotation. Ungrouped vanilla tests default to `common`; `@ClientGameTest` defaults to `client`.
 
-Enable groups with an exact comma-separated JVM property:
+Register each class before scanning. The pinned CCT tasks select only `common`; they check harness startup, not the `example` or `example-cct` cases. Configure the exact groups on the **game JVM** (use `common,example-cct` for the computer example):
 
 ```text
 -Dtestiarium.tags=common,example
@@ -156,7 +157,7 @@ GameTest runs are Minecraft `JavaExec` tasks, not JUnit `Test` tasks. `./gradlew
 - Client run hangs: verify client hooks and mixins are loaded, use `xvfb-run`, inspect rendering logs, and retain an external timeout.
 - Client run exits 1: the `client` group probably selected no registered tests.
 - Report missing: set `testiarium.gametest-report` and allow orderly server/client shutdown.
-- CCT test never completes: verify early `CctComputers.initialize()`, server-start reset/import, computer label, fixture directory, Lua `test.ok()`, a sufficient `timeoutTicks`, and the CCT `GameTestServerMixin`.
+- CCT test never completes: verify early `CctComputers.initialize()`, server-start reset/import, computer label, fixture directory, normal fixture return to the wrapper that emits `test.ok()` once, a sufficient `timeoutTicks`, and the CCT `GameTestServerMixin`.
 - CCT error is logged but the test passes: verify `GameTestSequenceMixin` and 1.21 `thenExecuteFailFast` semantics are active. A terminal `thenSucceed()` must not overwrite a Lua or sequence failure.
 - NeoForge peripheral is missing: verify the mod has an `@Mod` entrypoint, deferred registries attach to the mod bus, and the CC:Tweaked peripheral `BlockCapability` is registered before testing discovery.
 - Fabric-only registration issue: ensure every class is registered before the first `FabricTestiarium.registerTests()` call.
@@ -168,7 +169,7 @@ GameTest runs are Minecraft `JavaExec` tasks, not JUnit `Test` tasks. `./gradlew
 - Run both loader targets for the selected Minecraft line: Forge/Fabric on 1.20.1 or NeoForge/Fabric on 1.21.1.
 - Run CCT tasks when changing computer fixtures, labels, Lua scripts, peripherals, or CCT lifecycle wiring.
 - Run client tasks under `xvfb-run` with a timeout after changing screens, menus, rendering, screenshots, or client hooks.
-- Inspect generated XML and HTML reports, not only process output.
+- For every loader and test mode, require successful exit and fresh XML from this run. Match every expected suite and testcase by name; reject missing, duplicate, skipped, errored or failed expected cases and any required failures. Inspect HTML/logs for context. Deselect the group as a negative control: a green unrelated suite must not satisfy this check.
 - Verify test-only dependencies and source-set outputs do not leak into published runtime artifacts.
 
 ## Pinned Source Scope

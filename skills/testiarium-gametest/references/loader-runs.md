@@ -2,7 +2,7 @@
 
 ## Baseline and support
 
-Use [Minecraft-Modding-Libs commit 86bfe0b75d0dceb26e713a6c3bdcc91ec74eac2c](https://github.com/SirEdvin/Minecraft-Modding-Libs/tree/86bfe0b75d0dceb26e713a6c3bdcc91ec74eac2c) as this skill's source baseline. It declares Testiarium 2.0.0, Stonecutter 0.9.7, Minecraft 1.20.1/1.21.1, and separate common/Fabric/Forge branches. This is not verification of Maven availability, all older Testiarium releases, or newer Minecraft lines.
+Use [Minecraft-Modding-Libs commit 86bfe0b75d0dceb26e713a6c3bdcc91ec74eac2c](https://github.com/SirEdvin/Minecraft-Modding-Libs/tree/86bfe0b75d0dceb26e713a6c3bdcc91ec74eac2c) as this skill's source baseline. It declares Testiarium 2.0.0, Stonecutter 0.9.7, Minecraft 1.20.1/1.21.1, and separate common/Fabric/Forge branches. This is not verification of Maven availability, all older Testiarium releases, or newer Minecraft lines. Use a compatible Gradle build JVM (21+ per [Stonecutter metadata](https://maven.kikugie.dev/releases/dev/kikugie/stonecutter/0.9.7/stonecutter-0.9.7.module)); the table lists game targets.
 
 | Minecraft | JVM target | Fabric API | Forge-family loader | CC:Tweaked |
 | --- | --- | --- | --- | --- |
@@ -20,9 +20,10 @@ Read `gradle/libs.versions.toml`, `gradle.properties`, and the applied plugin pa
 
 Common Gradle nodes are `:testiarium:1.20.1` and `:testiarium:1.21.1`; loader nodes add `:fabric:` or `:forge:` before the version. Do not copy old `:testiarium-forge` task paths into this topology.
 
-Successful `projects tasks --all` discovery in a disposable clone confirmed the node/task names below. The GameTest runs themselves were not executed. Rediscover tasks before using a different checkout:
+Successful `projects tasks --all` discovery in a disposable clone confirmed the node/task names below. The GameTest runs themselves were not executed. Rediscover tasks before using a different checkout: Before running any launch task, isolate its game directory, save and report path. [Server startup](https://github.com/SirEdvin/Minecraft-Modding-Libs/blob/86bfe0b75d0dceb26e713a6c3bdcc91ec74eac2c/projects/testiarium/versions/1.21.1/src/main/kotlin/site/siredvin/testiarium/Testiarium.kt) alters the world; use disposable inputs only.
 
 ```bash
+./gradlew --version
 ./gradlew projects
 ./gradlew :testiarium:forge:1.20.1:tasks --all
 ./gradlew :testiarium:forge:1.20.1:runGameTestServer
@@ -31,7 +32,7 @@ Successful `projects tasks --all` discovery in a disposable clone confirmed the 
 ./gradlew :testiarium:fabric:1.21.1:runCctGameTest
 ```
 
-`-Ptestiarium.cct` is a Gradle project property whose **presence** selects CCT in the Forge-family build. `-Ptestiarium.cct=false` still enables it. `testiarium.tags`, report locations, and client automation are **game JVM** properties: configure them on the loader run; do not assume `./gradlew -D...` forwards daemon properties into a forked Minecraft process.
+`-Ptestiarium.cct` is a Gradle project property whose **presence** selects CCT in the Forge-family build. `-Ptestiarium.cct=false` still enables it. `testiarium.tags`, report locations, and client automation are **game JVM** properties: configure them on the loader run; do not assume `./gradlew -D...` forwards daemon properties into a forked Minecraft process. Both [Fabric](https://github.com/SirEdvin/Minecraft-Modding-Libs/blob/86bfe0b75d0dceb26e713a6c3bdcc91ec74eac2c/projects/testiarium/fabric/build.gradle.kts) and [Forge-family](https://github.com/SirEdvin/Minecraft-Modding-Libs/blob/86bfe0b75d0dceb26e713a6c3bdcc91ec74eac2c/projects/testiarium/forge/build.gradle.kts) stock CCT runs enable only `common`. For the computer example register the class before scanning and set `-Dtestiarium.tags=common,example-cct` in that game run. A stock harness check is not proof: confirm the selected testcase ran and passed in a new XML report for each target.
 
 ## Match the build plugin, not merely Minecraft version
 
