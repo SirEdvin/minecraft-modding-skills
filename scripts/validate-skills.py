@@ -3,6 +3,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+import stat
 import sys
 import unicodedata
 from urllib.parse import unquote
@@ -371,9 +372,16 @@ def validate_repository(root):
                 errors.append(f"{entry}: unexpected entry in skills/")
             else:
                 skills.append(entry)
-                for path in entry.rglob("*"):
-                    if path.is_symlink():
-                        errors.append(f"{path}: symlink not allowed")
+                # rglob can suppress scan errors. Never begin package reads
+                # when even one directory could not be enumerated.
+                pending = [entry]
+                while pending:
+                    for path in pending.pop().iterdir():
+                        mode = path.lstat().st_mode
+                        if stat.S_ISLNK(mode):
+                            errors.append(f"{path}: symlink not allowed")
+                        elif stat.S_ISDIR(mode):
+                            pending.append(path)
     except OSError as exc:
         errors.append(f"{skills_dir}: cannot list skills: {exc}")
     if errors:

@@ -69,6 +69,25 @@ class ValidatorTests(unittest.TestCase):
                     path.unlink(missing_ok=True)
                     dest.rename(path)
 
+    def test_incomplete_preflight_blocks_package_reads(self):
+        from unittest.mock import patch
+
+        package = self.root / "skills" / "example-skill"
+        nested = package / "references"
+        nested.mkdir()
+        original = Path.iterdir
+        for blocked in (package, nested):
+            def guarded(path):
+                if path == blocked:
+                    raise PermissionError("directory not readable")
+                return original(path)
+
+            with self.subTest(path=blocked), patch.object(Path, "iterdir", guarded), \
+                    patch.object(validator, "validate_skill") as read_package:
+                errors = self.errors()
+                read_package.assert_not_called()
+                self.assertTrue(any("cannot list skills" in e for e in errors), errors)
+
     def test_reject_dangling_support_link(self):
         (self.root / "skills/example-skill/extra").symlink_to("missing")
         self.assert_error("symlink")
