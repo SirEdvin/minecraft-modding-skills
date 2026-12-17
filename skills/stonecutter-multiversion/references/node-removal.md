@@ -20,9 +20,9 @@ Save the paths, switch tasks and expected production artifacts. Stop before dest
 ## Move state before registration
 
 1. Choose a retained project ID in each affected tree, not a logical version shared by several IDs. Verify it is actually registered.
-2. While the old registration still exists, switch off a departing active project. Use the qualified controller task when other trees should remain untouched.
+2. While the old registration still exists, switch to the retained ID. Use the qualified controller task when other trees should remain untouched. Verify the effective active ID and live source before proceeding.
 3. If the VCS project is departing, set `vcsVersion` or data-file `vcs` to a retained ID.
-4. Reset the affected attached controller to that selection, then build separately. Review the canonical source rewrite apart from deletions.
+4. Reset the affected attached controller to that selection. Check the effective ID again before building or deleting registrations. Review the canonical source rewrite apart from deletions.
 
 For a single root tree retaining `1.20.1`, use discovered tasks:
 
@@ -30,10 +30,15 @@ For a single root tree retaining `1.20.1`, use discovered tasks:
 ./gradlew "Set active project to 1.20.1"
 ```
 
-After correcting the VCS selection:
+Verify the switch selected `1.20.1`, then correct the VCS selection and reset:
 
 ```bash
 ./gradlew "Reset active project"
+```
+
+Stop if the effective selection or live sources do not match `1.20.1`. Only then build in a separate invocation:
+
+```bash
 ./gradlew build
 git diff
 ```
@@ -73,6 +78,8 @@ git diff
 - Classify remaining search hits: valid sibling project, surviving boundary, shared dependency or historical mention. A blanket zero-match rule is unsafe.
 
 ## Verification
+
+Negative control in a disposable copy: place a commented `stonecutter active "1.19.4"` before the live literal. The uniqueness check must reject both matches before switching. Remove the decoy, then check the retained ID after both switch and reset.
 
 Compare `./gradlew projects` with the original inventory minus exactly the intended paths. Then build and run the surviving test suites from relevant active states, restore the intended canonical state and inspect the planned diff. A changed checkout need not be clean before commit; it must contain no unexplained switch churn.
 
