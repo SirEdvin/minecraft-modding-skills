@@ -54,3 +54,8 @@ compiled addons; do not place Java addon code in `startup_scripts`.
 
 Additional official navigation: [folder structure](https://kubejs.com/wiki/folder-structure),
 [recipe tutorial](https://kubejs.com/wiki/tutorials/recipes).
+
+## Route by event, then test the lifecycle
+
+- 2001: [startup schema registration](https://github.com/KubeJS-Mods/KubeJS/blob/ba142541dcc1d230383f4a55e38dd92ff10d1029/common/src/main/java/dev/latvian/mods/kubejs/bindings/event/StartupEvents.java) and [client init](https://github.com/KubeJS-Mods/KubeJS/blob/ba142541dcc1d230383f4a55e38dd92ff10d1029/common/src/main/java/dev/latvian/mods/kubejs/bindings/event/ClientEvents.java) both require startup scripts. Verify initial registration on restart, not by refreshing resources.
+- 2101.7.2: inspect [server events](https://github.com/KubeJS-Mods/KubeJS/blob/ba1f722587e57ba08f922dfe9ca119b9345beaa9/src/main/java/dev/latvian/mods/kubejs/plugin/builtin/event/ServerEvents.java) for `recipeSchemaRegistry` and targeted `registry`. Verify datapack registry entries on first load, not just listener re-registration during reload. Static items and blocks still belong in startup.

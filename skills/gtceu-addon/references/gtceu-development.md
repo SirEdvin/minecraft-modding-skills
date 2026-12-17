@@ -60,7 +60,7 @@ Recipe review checklist:
 - positive duration in ticks, intended EU/t, chance scale and tier boost;
 - dimensions, cleanroom/research conditions only where supported;
 - provider type and save method for the exact Minecraft line;
-- generated JSON reload and actual processing, not recipe-viewer visibility alone.
+- generated JSON reload and actual processing, not recipe-viewer visibility alone. For 7.4.0 runtime `addRecipes`, inspect loaded IDs and machine processing. [GTDynamicDataPack](https://github.com/GregTechCEu/GregTech-Modern/blob/07ac5207f6f58ba3a2f9cd8b862b382d24300a17/src/main/java/com/gregtechceu/gtceu/data/pack/GTDynamicDataPack.java) writes files only with `dev.dumpRecipes` enabled (off by default). If authorized, use a fresh isolated dump under `gtceu/dumped/data`; a stale dump or successful ordinary datagen does not establish runtime behavior.
 
 `GTValues.V` is nominal voltage; `VA` is **voltage adjusted for cable loss**, not
 voltage multiplied by amps. Use the appropriate tier budget deliberately; lower
