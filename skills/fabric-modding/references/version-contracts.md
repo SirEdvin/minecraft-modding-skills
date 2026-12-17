@@ -18,3 +18,7 @@ The corresponding `/26.1/` documentation paths returned 404; use the observed pa
 - Discover node-qualified tasks before execution; plugin application does not guarantee a client, server, datagen, or GameTest run exists.
 - Build the affected targets and inspect production artifacts for the expected loader descriptor, expanded placeholders, and correct remapping/reobfuscation. Descriptor presence alone does not prove bytecode correctness.
 - Report compilation, unit tests, GameTests, and client/server startup separately. Restore canonical source state after preprocessing and inspect the diff.
+
+## Interaction and registration checks
+
+Trace use callbacks in both [client](https://github.com/FabricMC/fabric/blob/26.1.2/fabric-events-interaction-v0/src/client/java/net/fabricmc/fabric/mixin/event/interaction/client/MultiPlayerGameModeMixin.java) and [server](https://github.com/FabricMC/fabric/blob/26.1.2/fabric-events-interaction-v0/src/main/java/net/fabricmc/fabric/mixin/event/interaction/ServerPlayerGameModeMixin.java) paths. Verify exactly one authoritative mutation per accepted use and zero mutations for a rejected use. Check [payload registration order](https://github.com/FabricMC/fabric/blob/26.1.2/fabric-networking-api-v1/src/main/java/net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry.java) before testing both directions on a dedicated server. See [Loom and metadata setup](https://docs.fabricmc.net/26.1.2/develop/class-tweakers/) for class tweakers.

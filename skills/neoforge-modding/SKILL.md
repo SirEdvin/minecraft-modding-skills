@@ -3,18 +3,19 @@ name: neoforge-modding
 description: Develop NeoForge mods with version-matched APIs.
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   author: "minecraft-modding-skills contributors"
 ---
 
 # NeoForge Modding
 
-Use this skill to implement or review Minecraft mods targeting NeoForge. Prefer project-local versions, mappings, Gradle plugins, and existing conventions over generic examples. When behavior depends on a specific Minecraft or NeoForge version, verify against the matching page on `https://docs.neoforged.net/` before coding.
+Use this skill to implement or review Minecraft mods targeting NeoForge. Prefer project-local versions, mappings, Gradle plugins, and existing conventions over generic examples. When behavior depends on a specific Minecraft or NeoForge version, verify against the matching page on `https://docs.neoforged.net/` before coding. Unless explicitly labeled, the registration, bus and networking examples below target 1.21.1 and 26.1, not 1.20.x.
 
 ## First Checks
 
 - Confirm the Minecraft and NeoForge versions from `gradle.properties`, `build.gradle`, `settings.gradle`, or generated MDK files.
 - Confirm the mod id, package, and Java version: 1.20.1 uses Java 17, 1.21.x Java 21, and 26.1 Java 25. Do not infer loader or version from a directory named `forge`.
+- On 1.20.1 keep the actual toolchain but follow Forge-compatible `net.minecraftforge` APIs (`MinecraftForge.EVENT_BUS`, `SimpleChannel`). For 1.20.4 check the older event and network-thread contract in the version reference.
 - Read [version contracts and inspected projects](references/version-contracts.md) before copying current-doc APIs into 1.21.1. Resolve actual source roots, metadata expansion, and node-qualified tasks through settings/build/convention plugins.
 - Prefer the generated Gradle workflow: `./gradlew build`, `./gradlew runClient`, `./gradlew runServer`, and datagen runs configured by the project.
 - Reload Gradle after changing Gradle files; avoid editing `build.gradle`/`settings.gradle` when `gradle.properties` is sufficient.
@@ -33,7 +34,7 @@ Use this skill to implement or review Minecraft mods targeting NeoForge. Prefer 
 - Prefer `DeferredRegister` over raw `RegisterEvent` unless the project needs low-level control.
 - Create one deferred register per registry and attach it to the mod event bus in the mod constructor.
 - Store registered objects as `Supplier<T>`, `DeferredHolder<R, T>`, `DeferredItem<T>`, or `DeferredBlock<T>` according to the API expected by surrounding code.
-- Do not instantiate registry objects outside registration; blocks, items, entities, tabs, data components, and similar entries must be singleton registry entries.
+- Do not instantiate registry objects outside registration; blocks, items, entity types (`EntityType`, not live entities), tabs, data components, and similar entries must be singleton registry entries.
 - Use the mod id namespace for every custom `Identifier`/resource location and keep registry names lowercase snake_case.
 
 Official 1.21.1 item-helper shape (also prefer ID-supplying helpers on later targets):
@@ -43,7 +44,7 @@ public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(
 public static final Supplier<Item> EXAMPLE_ITEM = ITEMS.registerSimpleItem("example_item");
 
 public ExampleMod(IEventBus modBus) {
-    ModItems.ITEMS.register(modBus);
+    ITEMS.register(modBus);
 }
 ```
 
@@ -60,7 +61,7 @@ public ExampleMod(IEventBus modBus) {
 
 - Register game events on `NeoForge.EVENT_BUS`; register mod lifecycle/registry/setup/datagen/network payload events on the mod event bus.
 - Event handlers must be `void` methods with a single event parameter.
-- Use `IEventBus#addListener`, `@SubscribeEvent`, or `@EventBusSubscriber(modid = MOD_ID)` consistently with the project style.
+- Prefer `modBus.addListener(...)` for mod events across patches. On 21.1.0–21.1.180 annotated subscribers default to the game bus; explicitly select `Bus.MOD` for mod events. Later 21.1 builds infer the bus from the event.
 - Do not subscribe to abstract event classes such as base `LivingEvent`, `PlayerEvent`, or `BlockEvent`; subscribe to concrete subevents.
 - For cancellable events, use `setCanceled` only when cancellation is documented for that event; for tri-state/result events, prefer the event’s explicit result setter.
 - For parallel lifecycle events, use `event.enqueueWork(...)` when work must run on the main thread.
@@ -75,7 +76,7 @@ public ExampleMod(IEventBus modBus) {
 
 ## Networking
 
-- Register custom payloads during `RegisterPayloadHandlersEvent` on the mod event bus using `event.registrar("<protocol-version>")`.
+- On 1.21.1 and 26.1 register custom payloads during `RegisterPayloadHandlersEvent` on the mod event bus using `event.registrar("<protocol-version>")`.
 - Implement payloads as `CustomPacketPayload` records/classes with a unique `Type` and a `StreamCodec`.
 - Choose `playToServer`, `playToClient`, or `playBidirectional` according to direction. On 1.21.1 handlers are supplied to the registrar (bidirectional handlers can use `DirectionalPayloadHandler`); current 26.1 uses `RegisterClientPayloadHandlersEvent` for client handlers. Keep their implementation physically client-only in either case.
 - Keep gameplay handlers on the main thread by default. `HandlerThread.NETWORK` changes execution context; it is not an unbounded worker pool. Bound parsing/work, never block network I/O with expensive computation, and use `IPayloadContext#enqueueWork` for game state with exception handling.

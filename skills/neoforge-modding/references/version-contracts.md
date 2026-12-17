@@ -19,3 +19,9 @@ Official source map:
 - Discover node-qualified tasks before execution; plugin application does not guarantee a client, server, datagen, or GameTest run exists.
 - Build the affected targets and inspect production artifacts for the expected loader descriptor, expanded placeholders, and correct remapping/reobfuscation. Descriptor presence alone does not prove bytecode correctness.
 - Report compilation, unit tests, GameTests, and client/server startup separately. Restore canonical source state after preprocessing and inspect the diff.
+
+## Before copying modern examples
+
+- 1.20.1: verify the [game bus](https://github.com/neoforged/NeoForge/blob/1.20.1/src/main/java/net/minecraftforge/common/MinecraftForge.java) and [SimpleChannel](https://github.com/neoforged/NeoForge/blob/1.20.1/src/main/java/net/minecraftforge/network/simple/SimpleChannel.java) on this branch. Retain the project's build plugin and loader dependencies.
+- [1.20.4 networking](https://docs.neoforged.net/docs/1.20.4/networking/payload/): singular `RegisterPayloadHandlerEvent`, `event.registrar(modId)` for a namespace, not a protocol version. Handlers start on the network thread; submit game work via `context.workHandler().submitAsync(...)` and handle failures.
+- [1.21.1 event changes](https://docs.neoforged.net/docs/1.21.1/concepts/events/): test registration at the minimum supported patch. A mod event subscribed only on the game bus can silently miss setup.
