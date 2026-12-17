@@ -111,7 +111,7 @@ Rules:
 - Preserve IDs after release. Renames can break advancements, recipes, functions, quest references, and existing worlds.
 - Pack load order controls overriding. Tag files normally merge unless replacement semantics are requested.
 - `/reload` reloads many data-driven systems, but dynamic-registry/worldgen changes generally require a world/server restart and can change world compatibility.
-- Match `pack_format` to the exact Minecraft version. Pack format numbers change frequently.
+- On older targets match `pack_format` and any supported ranges to that version. For [1.21.9 metadata](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-9) specify `min_format` and `max_format` for the pack and each overlay. If supporting data formats below 82 or resource formats below 65, keep `pack_format` and `supported_formats`; otherwise omit `supported_formats` and treat `pack_format` as optional. If any overlay covers a legacy format, retain `formats` on all overlays; otherwise remove it. Test each declared range boundary.
 - Treat malformed data as a release blocker; a single invalid file can make world loading fail or enter safe mode.
 - A loose datapack under one world's `datapacks/` is world state. Do not assume a loader automatically installs an arbitrary loose datapack into every new world; use a documented global-pack mechanism, KubeJS's built-in data layer, or a small content mod when the pack requires global application.
 
@@ -121,7 +121,7 @@ When KubeJS generates equivalent datapack content, decide one owner. Do not defi
 
 Use resource packs for pack-owned language, models, textures, sounds, fonts, splash/UI material, and other client resources. Keep them in a separate directory or external `.pw.toml` when that makes licensing and optionality clearer.
 
-- Match resource-pack format to the exact Minecraft version.
+- Apply the metadata and overlay rules above using resource-pack versions, not datapack numbers.
 - Keep namespaces and case exact; Linux dedicated/client environments expose case mistakes hidden on case-insensitive filesystems.
 - Verify missing textures/models and language keys in logs and in-game.
 - Optimize large textures/audio and confirm redistribution rights.

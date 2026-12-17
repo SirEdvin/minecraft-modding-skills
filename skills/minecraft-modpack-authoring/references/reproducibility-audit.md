@@ -12,7 +12,7 @@ Reviewed source commit
 - `modrinth/export.go` refreshes before export; several error paths print an error
   and return rather than exit nonzero. Do not accept exit code alone: require a
   newly produced nonempty archive, parse its manifest, and inspect entries. Use a
-  clean destination so a stale artifact cannot masquerade as successful output.
+  clean destination so a stale artifact cannot masquerade as successful output. Compare the manifest plus overrides with the complete expected inventory by side, including optional choices, IDs, destination paths, sizes and hashes. Reject failures, omissions, unexpected paths and duplicates. Negative control: remove one progression script from a valid ZIP; inspection must fail even if the launcher starts.
 - `migrate/loader.go` changes the version of the already-selected single loader;
   it is not a generic Forge-to-Fabric conversion command. Exact versions still
   resolve loader metadata; `latest`/`recommended` are not reproducible release inputs.
@@ -40,6 +40,8 @@ file (`LICENSE` and both mod metafiles) without downloading JARs. This was Pytho
 execution.
 
 ## Installer and hosting pins
+
+Prevent checkout conversion of distributed bytes with a scoped [`.gitattributes` policy](https://github.com/packwiz/packwiz-example-pack/blob/313b70b6be4ef05194c1f6898b42da1dbabcfb80/.gitattributes) (`-text` for byte-preserved inputs or enforce canonical LF for text). In a clean release checkout finish all exports, then `packwiz refresh --build` in staging, especially with `no-internal-hashes`. Verify each nonempty digest against actual bytes: manifest → index → indexed files → resolved artifacts. Reject newline drift and missing hashes even if a second ordinary refresh has no diff.
 
 Pin/checksum bootstrap **and** the installer implementation it resolves; a pinned
 bootstrap alone need not pin the downloaded installer. Read the matching bootstrap
