@@ -35,16 +35,18 @@ class ComputerGameTests {
 }
 ```
 
-The default `thenLua` label is the structure name. Kotlin action helpers instead derive labels from `<TestClass>.<method>` plus an optional suffix. Label fixture computers deliberately and ensure `tests/<label>.lua` exists beneath `testiarium.cct-fixtures`.
+The default `thenLua` label is the structure name. Kotlin action helpers instead derive labels from `<TestClass>.<method>` plus an optional suffix. Label fixture computers deliberately and ensure `tests/<label>.lua` exists beneath `testiarium.cct-fixtures`. Register `ComputerGameTests` before scanning and pass `-Dtestiarium.tags=common,example-cct` to the game JVM. Verify the exact peripheral case in fresh XML; the stock `common` selection misses it.
 
-Lua tests communicate through:
+The [pinned startup wrapper](https://github.com/SirEdvin/Minecraft-Modding-Libs/blob/86bfe0b75d0dceb26e713a6c3bdcc91ec74eac2c/projects/testiarium/src/cctTestMod/resources/computer/startup.lua) calls the fixture under `pcall`. A normal return emits `test.ok()` (`DONE`) in the wrapper; an error goes to `test.fail`. Inside the fixture, use unique intermediate markers only:
 
 ```lua
-test.log("diagnostic")
-test.ok()          -- DONE marker
+test.log("checking fixture")
 test.ok("phase-1")
-test.fail("reason")
+assert(peripheral.isPresent("left"), "expected peripheral on the left")
+-- Return normally. The wrapper owns DONE.
 ```
+
+Adapt the side to the structure. Remove the peripheral as a negative control: the assertion after the checkpoint must fail the test. Never emit `DONE` early or twice; only a custom driver without that wrapper should emit it once after all checks. Kotlin `thenSucceed()` remains a separate sequence step.
 
 CCT fixture commands are:
 

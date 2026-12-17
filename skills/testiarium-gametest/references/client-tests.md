@@ -30,11 +30,11 @@ Discover the exact node task, then bound the complete run:
 ```bash
 command -v timeout xvfb-run Xvfb xauth
 ./gradlew :testiarium:fabric:1.21.1:tasks --all
-timeout --foreground --kill-after=30s 180s xvfb-run --auto-servernum \
+timeout --kill-after=30s 180s xvfb-run --auto-servernum \
   ./gradlew :testiarium:fabric:1.21.1:runClientGameTest --no-daemon
 ```
 
-The same task suffix is configured on the pinned Forge-family nodes. The 180-second budget is an example for a prepared checkout, not a measured guarantee for cold downloads, asset generation, or software rendering. Keep a finite outer deadline; raise it deliberately after identifying startup versus test time. `timeoutTicks` limits a running test, not Gradle startup, world loading, or waiting for stable rendering.
+The same task suffix is configured on the pinned Forge-family nodes. The 180-second budget is an example for a prepared checkout, not a measured guarantee for cold downloads, asset generation, or software rendering. Keep a finite outer deadline; raise it deliberately after identifying startup versus test time. `timeoutTicks` limits a running test, not Gradle startup, world loading, or waiting for stable rendering. For noninteractive CI use a job-level deadline and containment as well. Avoid [foreground timeout](https://www.gnu.org/software/coreutils/manual/html_node/timeout-invocation.html): it does not time out child processes. Verify Java and Xvfb exit even when the wrapper fails.
 
 - Preserve the shell exit status: GNU timeout normally returns 124 on deadline expiry, while forced kills may report 137. Those are infrastructure/incomplete runs, not Testiarium assertion codes.
 - The game process exits 1 for no tests or 2 for required failures; Gradle may wrap either in its own generic nonzero task exit. Read game logs and XML rather than interpreting the Gradle exit code as the game's code.

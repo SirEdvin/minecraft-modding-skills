@@ -141,9 +141,9 @@ The 0.2.0 skill update checks Stonecutter 0.9.8 stable and 0.10-beta.1 prereleas
 
 `testiarium-gametest`:
 
-- https://github.com/SirEdvin/Minecraft-Modding-Libs/tree/main/projects/testiarium-core
-- https://github.com/SirEdvin/Minecraft-Modding-Libs/tree/main/projects/testiarium-forge
-- https://github.com/SirEdvin/Minecraft-Modding-Libs/tree/main/projects/testiarium-fabric
+- https://github.com/SirEdvin/Minecraft-Modding-Libs/tree/86bfe0b75d0dceb26e713a6c3bdcc91ec74eac2c/projects/testiarium
+- https://github.com/SirEdvin/Minecraft-Modding-Libs/tree/86bfe0b75d0dceb26e713a6c3bdcc91ec74eac2c/projects/testiarium/forge
+- https://github.com/SirEdvin/Minecraft-Modding-Libs/tree/86bfe0b75d0dceb26e713a6c3bdcc91ec74eac2c/projects/testiarium/fabric
 
 ## Stonecutter documentation refresh (2026-09-06)
 
