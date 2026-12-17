@@ -4,7 +4,7 @@ description: Develop version-pinned GregTech CEu Modern addons.
 license: MIT
 metadata:
   author: "SirEdvin"
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # GregTech CEu Modern Addons
@@ -49,9 +49,7 @@ writing material, machine, multiblock, recipe, or KubeJS integration code.
 
 - Discover Gradle tasks before running them. The reviewed template declares
   client, server, data runs and Spotless; it does not declare a GameTest run.
-- Compile, inspect generated recipes/tags, then test client and dedicated server
-  with the exact dependency set when execution is authorized. A source audit
-  alone is not a compilation or gameplay test.
+- Compile and check ordinary generated resources. On GTCEu 7.4.0, `addRecipes` runs during runtime data loading; datagen alone cannot prove registration. When authorized, verify loaded IDs and processing with the exact dependencies on client and dedicated server. A source review is not a launch test.
 - Keep client-only classes out of dedicated-server execution paths. Client
   renderers may legitimately access client world state; authoritative machine
   simulation and mutations belong on the server.

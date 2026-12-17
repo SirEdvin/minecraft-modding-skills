@@ -4,7 +4,7 @@ description: Write version-aware KubeJS pack scripts.
 license: MIT
 metadata:
   author: "SirEdvin"
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # KubeJS Modding
@@ -22,9 +22,9 @@ Use this skill to implement or review KubeJS scripts for Minecraft modpacks. Pre
 
 ## Script Types
 
-- Use `startup_scripts` for startup-time work: custom item/block/fluid/entity registration, registry modification, custom recipe schemas, and other actions that require a game restart.
+- Use `startup_scripts` for static item/block registration and other startup-only events. For recipe schemas, use `StartupEvents.recipeSchemaRegistry` on 2001 but `ServerEvents.recipeSchemaRegistry` in `server_scripts` on 2101.7.2.
 - Use `server_scripts` for datapack/server logic: recipes, tags, loot, commands, server events, player events, world events, and most gameplay pack logic. These usually reload with `/reload`.
-- Use `client_scripts` for client-only behavior: JEI/REI/EMI integration scripts, tooltips, client events, colors, UI tweaks, and resource-pack-side behavior. These reload with client resource reloads such as F3+T when supported.
+- Route each hook by its script-type predicate, not its name or physical side. Use `client_scripts` for reloadable client hooks; 2001 `ClientEvents.init` belongs in `startup_scripts` with client-only access guarded.
 - Put generated or hand-written resources under `kubejs/assets/<namespace>` and `kubejs/data/<namespace>` when raw JSON/assets are clearer than JS.
 - Keep common reusable JS helpers in a clearly named file and load order that matches the pack's existing convention.
 
@@ -42,13 +42,13 @@ Use this skill to implement or review KubeJS scripts for Minecraft modpacks. Pre
 
 - Register handlers with `ServerEvents`, `StartupEvents`, `ClientEvents`, `ItemEvents`, `BlockEvents`, `EntityEvents`, `PlayerEvents`, and addon event groups that exist in the installed version.
 - Choose event groups by lifecycle:
-  - `StartupEvents.registry(...)` for adding registry entries.
+  - `StartupEvents.registry(...)` for supported static entries.
   - `ServerEvents.recipes(...)` for adding/removing/replacing recipes.
   - `ServerEvents.tags(...)` for tag edits.
   - `ServerEvents.loaded`, tick, command, player, or entity events for runtime behavior.
-  - `ClientEvents.*` for client-only scripts.
+  - Check each `ClientEvents` hook for startup versus client script timing.
 - Keep event code small. Move repeated IDs, ingredient sets, and helper functions to shared constants.
-- Do not mutate registries in server scripts. Use startup scripts and restart.
+- Do not register static items or blocks from server scripts. On 2101.7.2 `ServerEvents.registry` is for supported datapack registries in `server_scripts` at first load; restart to verify instead of expecting `/reload` to replay it.
 - Be explicit about namespaces. Prefer full IDs like `minecraft:iron_ingot` and `modid:item_name`.
 
 ## Recipes
@@ -80,7 +80,7 @@ ServerEvents.recipes(event => {
 
 ## Registries
 
-- Register new content in `startup_scripts`, usually through `StartupEvents.registry('<registry>', event => { ... })`.
+- Register new static content in `startup_scripts`, usually through `StartupEvents.registry('<registry>', event => { ... })`.
 - Register items, blocks, fluids, creative tabs, and other supported registry entries only if the installed KubeJS version supports that registry.
 - Keep registry IDs lowercase snake_case and namespaced under `kubejs` or the pack's chosen namespace.
 - Restart after registry changes and check startup logs for duplicate IDs or invalid builder properties.
@@ -106,11 +106,11 @@ StartupEvents.registry('item', event => {
 
 ## Client Integration
 
-- Put client-only scripts in `client_scripts`.
-- Use client scripts for tooltips, JEI/REI/EMI category hiding, item hiding, color handlers, keybind/client events, or UI tweaks supported by the installed addons.
+- Keep client APIs behind physical-client guards. For the 2001 startup hook `ClientEvents.init`, restart the client; F3+T does not replay initialization.
+- Use client scripts where the event permits them for tooltips, JEI/REI/EMI category hiding, item hiding, color handlers, keybind/client events, or UI tweaks supported by the installed addons.
 - Never place client-only classes or APIs in server scripts.
 - Confirm the target integration addon is installed before using its event group.
-- Test client changes with a resource reload and by opening the affected UI.
+- Test reloadable hooks with a resource reload and verify the affected UI after a fresh start.
 
 ## Java Interop
 
@@ -145,7 +145,7 @@ StartupEvents.registry('item', event => {
 
 ## Validation Checklist
 
-- Run or reload the instance with the relevant lifecycle: restart for startup scripts, `/reload` for server scripts, resource reload for client scripts.
+- Restart for startup and first-load registry changes. Use `/reload` for reloadable server data and resource reload for supported client hooks; verify the event actually ran.
 - Check KubeJS logs and the normal Minecraft log for parse errors, missing methods, invalid IDs, datapack errors, and recipe conflicts.
 - Verify recipe changes in JEI/REI/EMI and by performing the action in-game when progression matters.
 - Verify custom registry entries have display names, models/textures, recipes, loot, and tags as needed.
