@@ -3,7 +3,7 @@ name: fabric-modding
 description: Develop Fabric mods with version-matched tooling and APIs.
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   author: "minecraft-modding-skills contributors"
 ---
 
@@ -42,7 +42,7 @@ Use this skill to implement or review Minecraft mods targeting Fabric. Prefer th
 - Use `src/main/resources/assets/<modid>` for client assets and `src/main/resources/data/<modid>` for server data.
 - Keep generated datagen output in a dedicated generated resources directory if the project is configured for datagen.
 - Put `fabric.mod.json` at `src/main/resources/fabric.mod.json`.
-- Use `accessWidener` in `fabric.mod.json` only when the project has a matching access widener file.
+- Use `accessWidener` in `fabric.mod.json` only when the project has a matching access widener file. Point Loom’s `accessWidenerPath` at that same resource.
 
 ## Metadata And Entrypoints
 
@@ -100,7 +100,7 @@ public final class ModItems {
 
 - Register blocks before matching block items.
 - Register a `BlockItem` if a block should appear in inventories or be placeable from an item stack.
-- Add items to creative tabs with Fabric API item group events such as `ItemGroupEvents.modifyEntriesEvent(...)`.
+- For creative tabs use `ItemGroupEvents.modifyEntriesEvent(...)` on 1.21.1 or `CreativeModeTabEvents.modifyOutputEvent(...)` on 26.1.
 - Put models, blockstates, lang, textures, loot tables, recipes, and tags in resources or datagen providers, not hardcoded Java.
 - Treat `ItemStack` as mutable. Copy stacks before mutating values that may be shared.
 - Use data components for modern item state when available; avoid legacy NBT patterns unless targeting older Minecraft versions.
@@ -109,7 +109,7 @@ public final class ModItems {
 
 - Prefer Fabric API callback events over mixins when a callback exists.
 - Register event handlers during common or client initialization, depending on side.
-- Keep server-authoritative gameplay on server-side callbacks such as server tick, use-block/use-item, entity, command, or lifecycle events.
+- Use server lifecycle/tick hooks for authoritative work. `UseBlockCallback` and `UseItemCallback` run on both sides: guard mutations inside the callback on the logical server. Preserve the client interaction result needed for prediction and packet forwarding.
 - Use `ServerLifecycleEvents`, `ServerTickEvents`, `PlayerBlockBreakEvents`, `UseItemCallback`, `UseBlockCallback`, `CommandRegistrationCallback`, and similar Fabric API events according to the behavior needed.
 - Check callback return contracts carefully. `ActionResult`, `TypedActionResult`, and pass/fail/success semantics vary by event and Minecraft version.
 - Use mixins only when no Fabric API hook or vanilla extension point covers the behavior.
@@ -125,7 +125,7 @@ public final class ModItems {
 
 ## Networking
 
-- Use Fabric API networking payload APIs that match the target Minecraft/Fabric API version.
+- Before registering handlers, register each play payload type and codec on **both endpoints** using the matching `PayloadTypeRegistry` direction: `playC2S()` / `playS2C()` on 1.21.1, `serverboundPlay()` / `clientboundPlay()` on 26.1.
 - Prefer custom payload types/codecs in modern versions; use older `PacketByteBuf` channel APIs only in projects already targeting older Fabric APIs.
 - Register serverbound receivers in common/server initialization and clientbound receivers in client initialization.
 - Keep packet identifiers namespaced under the mod id.
@@ -139,7 +139,7 @@ public final class ModItems {
 - Keep mixins narrow, named for the target class, and scoped to the smallest injection needed.
 - Use `@Inject`, `@Redirect`, `@ModifyVariable`, or accessor/invoker mixins only when the target and failure mode are clear.
 - Mark client-only mixins with a client-only mixin config in `fabric.mod.json`.
-- Use access wideners for access changes that are stable and explicit; declare the access widener file in `fabric.mod.json`.
+- For explicit access changes, match the path in `fabric.mod.json` to the resource configured through Loom’s `accessWidenerPath`. Run `validateAccessWidener` when available and verify the resource in the built JAR.
 - Re-run client and server after mixin or access widener changes; failures often appear only at launch.
 
 ## Data Generation And Resources

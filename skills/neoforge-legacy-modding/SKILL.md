@@ -3,7 +3,7 @@ name: neoforge-legacy-modding
 description: Develop legacy Forge mods with ModDevGradle.
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   author: "minecraft-modding-skills contributors"
 ---
 
@@ -29,7 +29,7 @@ Use this skill for MinecraftForge-compatible legacy projects maintained with Neo
 - Legacy Forge production jars need reobfuscation to SRG. Inspect the pinned plugin’s production artifact and outgoing variants; some versions do not expose a task named `reobfJar`. Do not upload a named development artifact.
 - For mod dependencies, use `modImplementation`, `modCompileOnly`, `modRuntimeOnly`, `modApi`, or a custom remapping configuration created with `obfuscation.createRemappingConfiguration`. These remap published SRG jars to official mappings for development.
 - Legacy remapping configurations are **non-transitive**: explicitly supply required transitive mod dependencies. `modApi`/`modCompileOnlyApi` require `java-library`.
-- For local-only remapped mods, first create a non-published runtime configuration (e.g. `localRuntime`) and call `obfuscation.createRemappingConfiguration` to create its `modLocalRuntime` counterpart; do not assume that pair exists automatically.
+- For local-only remapped mods, first create a non-published runtime configuration (e.g. `localRuntime`) and call `obfuscation.createRemappingConfiguration` to create its `modLocalRuntime` counterpart; do not assume that pair exists automatically. Wire `runtimeClasspath.extendsFrom localRuntime` inside `configurations` and confirm the mod actually loads in the intended run.
 - Configure mixins with the Mixin annotation processor, a refmap, a mixin config file, and a `MixinConfigs` manifest attribute.
 
 ## Project Shape
@@ -44,7 +44,7 @@ Use this skill for MinecraftForge-compatible legacy projects maintained with Neo
 
 - Prefer `net.minecraftforge.registries.DeferredRegister` with `RegistryObject<T>` for normal registry entries.
 - Create registers with `DeferredRegister.create(ForgeRegistries.ITEMS, MODID)`, `DeferredRegister.create(ForgeRegistries.BLOCKS, MODID)`, or `DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID)`.
-- Register each `DeferredRegister` on `FMLJavaModLoadingContext.get().getModEventBus()` in the mod constructor.
+- Register each `DeferredRegister` on the mod bus. The example uses the legacy MDK’s Forge 47.1.3 accessor. If your minimum is 47.3.10 or newer, prefer constructor injection of `FMLJavaModLoadingContext` and call `context.getModEventBus()`; the static getter is deprecated there.
 - Store registry references as `RegistryObject<T>` and call `.get()` only after registration is available or inside suppliers/events that run after registration.
 - Do not use modern NeoForge helpers such as `DeferredRegister.Items`, `DeferredItem`, `DeferredBlock`, or `Item.Properties#setId` unless the project already targets a newer NeoForge version.
 - Use `RegisterEvent` only when the project needs low-level control or an API does not fit deferred registration.
@@ -67,7 +67,7 @@ public ExampleMod() {
 ## Events And Lifecycle
 
 - Use `MinecraftForge.EVENT_BUS` for most gameplay events.
-- Use `FMLJavaModLoadingContext.get().getModEventBus()` for lifecycle, registry, datagen, client setup, creative tab, color/model, and other initialization events.
+- Use the mod bus obtained above for lifecycle, registry, datagen, client setup, creative tab, color/model, and other initialization events.
 - Register handlers with `IEventBus#addListener`, `IEventBus#addGenericListener`, `@SubscribeEvent`, or `@Mod.EventBusSubscriber` according to local style.
 - Event handler methods take one event parameter and return `void`.
 - Do not subscribe to broad parent events unless intentionally handling all subevents.
@@ -89,7 +89,7 @@ public ExampleMod() {
 - For Forge patches exposing the classic SimpleImpl API, create channels with `NetworkRegistry.newSimpleChannel(new ResourceLocation(MODID, "main"), protocolSupplier, clientPredicate, serverPredicate)`.
 - Register packets with unique per-channel discriminators. Keep IDs deterministic, usually with `int id = 0; id++`.
 - Packet registration supplies encoder, decoder, and handler functions using `FriendlyByteBuf`.
-- The classic `registerMessage` handler runs on the network thread: enqueue game-state work and mark handled. Newer Forge 47.x channel/builder APIs can choose main-thread consumers; inspect the pinned Forge API rather than assuming identical registration signatures across patches.
+- Choose threading by registration method, not patch age. Classic `registerMessage` runs handlers on the network thread: enqueue game work and mark the packet handled. The `consumerMainThread` builder already queues work and marks it handled; do not repeat either step.
 - For serverbound packets, validate all client-provided data. Check `Level#hasChunkAt` before reading block entities or blocks at client-sent positions.
 - Handle clientbound packets in client-only classes and cross the physical-side boundary with `DistExecutor` or an equivalent client-only event subscriber.
 - Send to the server with `CHANNEL.sendToServer(message)` and to clients with `CHANNEL.send(PacketDistributor.PLAYER.with(...), message)`, `TRACKING_CHUNK`, `ALL`, or other Forge packet distributors.
@@ -100,7 +100,7 @@ public ExampleMod() {
 - Run datagen through the configured `data` run, typically emitting to `src/generated/resources`.
 - Keep JSON paths lowercase and namespace them under the mod id.
 - Put blockstates and models under `assets/<modid>`, recipes/tags/loot under `data/<modid>`, and Forge tags under `data/forge/tags/...` when contributing to shared Forge tags.
-- Keep `mods.toml` display metadata, dependency ranges, `displayTest`, and `clientSideOnly` aligned with the actual networking and side behavior.
+- Match `mods.toml` dependencies, display metadata and `displayTest` to actual behavior. `clientSideOnly` requires Forge 47.3.25+; it cannot protect the 47.1.3 MDK target. Always isolate client references and verify dedicated-server loading.
 
 ## Porting Notes
 
