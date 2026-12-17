@@ -86,7 +86,7 @@ stonecutter {
 
 ## Verification
 
-Invoke `./gradlew build` through `terminal` after a separate switch. Use `read_file` on the generated counterpart and inspect both JARs. Repeat in the reverse active state; check the intended class is present only where supported.
+Invoke `./gradlew build` after a separate switch. Inspect the generated counterpart and inspect both JARs. Repeat in the reverse active state; check the intended class is present only where supported.
 
 ## Sources
 

@@ -4,7 +4,7 @@ description: Migrate Minecraft mods from 1.21.x to 26.1.x.
 license: MIT
 compatibility: Minecraft Java Edition mods moving from any 1.21.x release to 26.1 or a 26.1 patch on Fabric, NeoForge, or a multi-loader architecture; exact loader, plugin, dependency, mapping, and patch versions are version-sensitive.
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   author: "minecraft-modding-skills contributors"
 ---
 
@@ -27,7 +27,7 @@ Do not modify source code until the questions below have answers or explicitly r
 5. **Branch policy:** Direct port, staged incremental port, or a dedicated port branch fed by merges from the maintained old branch?
 6. **Client/server contract:** Universal, client-only, or server-only? Must the artifact launch on a headless dedicated server? Which classes and Mixins are physically client-only?
 7. **Persistence model:** For every stored value, should it be a data component, data attachment, global server `SavedData`, dimension-owned `SavedData`, codec-backed config, datapack registry entry, or runtime-only state? Which existing file identifiers and locations must migrate?
-8. **Item representation:** Is each item-like value a runtime mutable `ItemStack` or an immutable `ItemStackTemplate` whose component binding is deferred until registry/world context exists?
+8. **Item representation:** Is each item-like value a runtime mutable `ItemStack` or an immutable `ItemStackTemplate` whose component binding is deferred until registry/world context exists? How is absence represented?
 9. **Networking:** For every payload, which phase and direction apply? Must the wire format remain compatible? What server-side validation and thread model are required?
 10. **Rendering:** Which renderers are HUD/GUI, entity, block entity, world/level, baked model, fluid, or direct GPU/OpenGL code? Can JSON/model APIs replace custom rendering?
 11. **Datagen/resources:** Are generated resources committed? Is datagen client-only, unified, or split? Which custom resource schemas and test structures exist?
@@ -126,7 +126,7 @@ Handle official-name and API renames separately from behavior changes. Audit `Re
 - Preserve stable IDs and add explicit migration/alias/data-fixer handling when save compatibility requires it.
 - Classify `SavedData` as global or dimension-owned. In 26.1, global data belongs in `MinecraftServer#getDataStorage`; dimension data remains level-scoped. Preserve stable `SavedDataType` identifiers and decide how old file locations move.
 - Treat File Fixer Upper as an irreversible world-layout migration risk: test only on copied worlds, require backups, and document the downgrade policy before custom file moves or deletions.
-- Replace definition-time/static `ItemStack` construction with `ItemStackTemplate`, suppliers, or reload/world-time resolution. Do not inspect template components before registry/world context binds them.
+- Replace definition-time/static `ItemStack` construction with `ItemStackTemplate`, suppliers, or reload/world-time resolution. Do not inspect template components before registry/world context binds them. Templates cannot be empty. Check `stack.isEmpty()` before `ItemStackTemplate.fromNonEmptyStack(stack)`; use `@Nullable ItemStackTemplate` only where allowed. Test absent and nonempty round trips.
 - For NeoForge transfer APIs, design around transactional `ResourceHandler`, `ItemAccess`, and `EnergyHandler`; do not mechanically wrap old handlers without defining transaction semantics.
 
 ### Networking

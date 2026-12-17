@@ -4,7 +4,7 @@
 
 - Settings declare trees. A controller configures one tree. Nodes each execute a build template. `parameters {}` supplies lazy preprocessing inputs, not arbitrary cross-project configuration.
 - 0.9.8 requires `plugins { id("dev.kikugie.stonecutter") }` in the controller. 0.10.x normally applies it automatically. Check `auto_apply_plugin` before removing a block.
-- Assign `stonecutter active` exactly once. Put controller flags before that statement. A literal is rewritten; a file-backed value needs an existing UTF-8 project name; detached `null` links no shared active source.
+- Assign `stonecutter active` exactly once. Put controller flags before that statement. A literal is rewritten; a file-backed value needs an existing UTF-8 project name; detached `null` links no shared active source. The [controller rewriter](https://codeberg.org/stonecutter/stonecutter/raw/commit/4249ee81211a588e47c16f08381a197e6b75ab23/stonecutter/src/main/kotlin/dev/kikugie/stonecutter/controller/StonecutterControllerManager.kt) replaces the first textual match, even in a comment. A commented `stonecutter active "1.19.4"` ahead of a live selection can absorb the switch. Require one textual match or use file-backed selection. Check the actual active ID and live source after each switch/reset before a separate build.
 - Read controller state with `stonecutter.current` on 0.9.8 or `stonecutter.active` on 0.10.x. A node's `sc.current` always describes that node, not necessarily the active one.
 - `parameters` uses `dependencies` for predicate versions on 0.9.8 and `targets` on 0.10.x. Inside the block prefer `project.property` to traversing `node.project` on 0.9.7+. Verify structured-property timing separately.
 
@@ -24,7 +24,7 @@ tasks.register("publishModsAndAnnounce") {
 - 0.10.x: prefer `names` for qualified paths. The old `named` is deprecated and incompatible with Isolated Projects. This does not deprecate Gradle's `tasks.named`.
 - Filter at selection time: `stonecutter.tasks.names("publishMods") { metadata.project.endsWith("-snapshot") }`. Validate the resulting path set against the expected leaf matrix.
 - In Groovy on 0.10.1 use `stonecutter.tasks.names('publishMods')` without a filter. The JVM overload supplies the default; do not pass the wiki's explicit `null` to a non-null filter.[5]
-- Inspect `./gradlew tasks --all` through `terminal`. A registered umbrella task does not establish that its leaves are all selected.
+- Inspect `./gradlew tasks --all`. A registered umbrella task does not establish that its leaves are all selected.
 
 ## Order, dependencies and concurrency [3][16]
 
@@ -98,7 +98,7 @@ stonecutter {
 
 ## Verification
 
-Use `terminal` for a switch and reset as separate invocations. Compare shared and inactive results, repeat after normalization and inspect `git diff`. Build every node; one successful direction does not prove a reversible rule.
+Run switch and reset as separate invocations. Compare shared and inactive results, repeat after normalization and inspect `git diff`. Build every node; one successful direction does not prove a reversible rule.
 
 ## Sources
 

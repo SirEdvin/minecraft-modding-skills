@@ -62,7 +62,7 @@ stonecutter {
 
 ## Choose the task scope
 
-Invoke through `terminal` in a trusted working copy:
+Invoke in a trusted working copy:
 
 ```bash
 ./gradlew projects
@@ -72,7 +72,7 @@ Invoke through `terminal` in a trusted working copy:
 - In the example `./gradlew ":alpha:Set active project to 1.21.1"` scopes the switch. An unqualified task can match every tree with that task, not necessarily every tree in the repository.
 - `build` selects matching tasks across projects. `:build` asks for the root task and its dependencies. Check which buildable leaves actually ran.
 - Switch and compile separately. Keep the active state of unrelated trees unchanged. Restore deliberate local state after temporary experiments; use the VCS selection for the intended commit.
-- For a read-only audit inspect scripts and CI with `read_file` and `search_files`; even Gradle configuration may generate files.
+- For a read-only audit inspect scripts and CI; even Gradle configuration may generate files.
 
 ## Full-file overrides
 

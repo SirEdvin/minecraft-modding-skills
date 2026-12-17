@@ -13,7 +13,7 @@
 ## Establish a baseline
 
 1. Start from the VCS project in an isolated checkout. Record the initial diff, resolved properties (redact secrets), task paths and production JAR entries per node.
-2. Invoke through `terminal`, each line separately:
+2. Invoke, each line separately:
 
    ```bash
    ./gradlew --version

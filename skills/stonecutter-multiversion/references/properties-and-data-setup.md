@@ -84,7 +84,7 @@ stonecutter.create(rootProject) { load(file("versions.json")) }
 
 ## Verification
 
-Invoke `./gradlew projects` through `terminal`. Compare every registered path and its selected non-secret property values to the expected matrix; test both presence and fallback before a full build.
+Invoke `./gradlew projects`. Compare every registered path and its selected non-secret property values to the expected matrix; test both presence and fallback before a full build.
 
 ## Sources
 

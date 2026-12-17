@@ -10,7 +10,7 @@
 
 ## Isolated settings experiment
 
-In a disposable project use `write_file` for these inputs. In an existing build preserve its repository policy and plugin management. The preview needs access to the snapshot repository during **plugin resolution**, not just in a node's dependencies.
+In a disposable project create these files. In an existing build preserve its repository policy and plugin management. The preview needs access to the snapshot repository during **plugin resolution**, not just in a node's dependencies.
 
 ```kotlin
 pluginManagement {
@@ -91,7 +91,7 @@ catalogs.named("libs") {
 
 ## Verification
 
-Invoke `./gradlew build` through `terminal`. Check the expected catalog value on every node, then compare the inactive generated resources against the stable baseline with `read_file`. An active node reads shared inputs; refresh or switch separately before comparing its output. A synthetic catalog check proves neither remote dependency availability nor loader compatibility.
+Invoke `./gradlew build`. Check the expected catalog value on every node, then compare the inactive generated resources against the stable baseline. An active node reads shared inputs; refresh or switch separately before comparing its output. A synthetic catalog check proves neither remote dependency availability nor loader compatibility.
 
 ## Sources
 
