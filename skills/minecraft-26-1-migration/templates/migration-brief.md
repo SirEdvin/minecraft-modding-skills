@@ -67,7 +67,7 @@ For every persistent or synchronized value:
 |---|---|---|---|---|---|
 | | | | | | |
 
-Choose deliberately among data components, data attachments, global server `SavedData`, dimension-owned `SavedData`, codec-backed config, datapack registry, runtime-only state, an immutable `ItemStackTemplate` with registry-context-deferred component binding, and runtime `ItemStack`.
+Choose deliberately among data components, data attachments, global server `SavedData`, dimension-owned `SavedData`, codec-backed config, datapack registry, runtime-only state, an immutable `ItemStackTemplate` with registry-context-deferred component binding, and runtime `ItemStack`. Record the absence contract for optional inputs and remainders. Guard `fromNonEmptyStack`; test both absence and a nonempty stack with components through conversion and reload.
 
 - Existing `SavedDataType` identifiers and world-relative file paths:
 - Global data moving from overworld storage to `MinecraftServer#getDataStorage`:

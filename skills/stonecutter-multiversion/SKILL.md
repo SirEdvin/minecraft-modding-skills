@@ -1,10 +1,10 @@
 ---
 name: stonecutter-multiversion
-description: Maintain multi-version Minecraft mods with Stonecutter.
+description: Use Stonecutter //? guards and switch Minecraft nodes.
 license: MIT
-compatibility: Stonecutter 0.10.x needs Gradle 9.7+ on a Java 25 launcher; 0.9.8 needs Gradle 9.0+ on a Java 21 launcher. The two lines differ in API and defaults, so match every example to the pinned plugin version.
+compatibility: Stonecutter 0.10.x needs Gradle 9.7+ on a Java 25 Gradle build/daemon JVM; 0.9.8 needs Gradle 9.0+ on a Java 21 Gradle build/daemon JVM. The two lines differ in API and defaults, so match every example to the pinned plugin version.
 metadata:
-  version: "0.4.0"
+  version: "0.4.1"
   author: Hermes
   hermes-tags: "Stonecutter, Gradle, Minecraft, Modding"
 ---
@@ -23,12 +23,12 @@ Maintain compatible game and loader variants from shared Minecraft mod sources u
 
 ## Prerequisites
 
-- Inspect the plugin pin in `settings.gradle(.kts)`, plugin management, aliases and convention builds with `read_file` and `search_files`. Keep the pin unless setup or upgrade is requested.
+- Inspect the plugin pin in `settings.gradle(.kts)`, plugin management, aliases and convention builds. Keep the pin unless setup or upgrade is requested.
 - Use the repository wrapper (`./gradlew` or `gradlew.bat` on Windows). Install a compatible JDK, select it for Gradle with `JAVA_HOME` if needed and check the daemon JVM separately. Keep the toolchains required by each game version.
 - No Stonecutter credentials or special environment variables are required for local work. Private dependencies and publication may have their own requirements.
 - For a new mod, inspect the official [Fabric](https://codeberg.org/stonecutter/template-fabric), [NeoForge](https://codeberg.org/stonecutter/template-neoforge) or [multi-loader](https://codeberg.org/stonecutter/template-multiloader) template. Check its actual plugin pin rather than treating it as the latest release.
 
-Release check, 2026-12-14: 0.10.1 was stable and 0.11-alpha.1 was a preview. Before an upgrade use `web_extract` on the [Plugin Portal](https://plugins.gradle.org/plugin/dev.kikugie.stonecutter), [0.10 changelog](https://stonecutter.kikugie.dev/blog/changes/0.10) and the separate feeds in the release reference. Match the [wiki](https://stonecutter.kikugie.dev/wiki/v2/) to the installed version.
+Release check, 2026-12-14: 0.10.1 was stable and 0.11-alpha.1 was a preview. Before an upgrade check the [Plugin Portal](https://plugins.gradle.org/plugin/dev.kikugie.stonecutter), [0.10 changelog](https://stonecutter.kikugie.dev/blog/changes/0.10) and the separate feeds in the release reference. Match the [wiki](https://stonecutter.kikugie.dev/wiki/v2/) to the installed version.
 
 | Decision | 0.9.8 | 0.10 / 0.10.1 |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ Release check, 2026-12-14: 0.10.1 was stable and 0.11-alpha.1 was a preview. Bef
 
 ## How to Run
 
-For a read-only audit inspect tracked files only. In a trusted working copy invoke these commands from the root through the `terminal` tool; even configuration can write caches or generated files.
+For a read-only audit inspect tracked files only. In a trusted working copy invoke these commands from the root; even configuration can write caches or generated files.
 
 ```bash
 git status --short
@@ -83,7 +83,7 @@ Read the linked package files directly, or in Hermes load one topic on demand wi
 
 1. Map each controller, branch, project ID, logical version, active/VCS selection, loader, script, properties, toolchain and task path. Use the actual discovered names in place of example IDs. Check for local edits before switching; isolate work rather than overwriting them.
 
-2. For a minimal new 0.10.1 Kotlin DSL project with a compatible wrapper, create these three files with `write_file`. In an existing mod use `patch` to adapt only missing pieces. This example tests source processing, not a loader runtime.
+2. For a minimal new 0.10.1 Kotlin DSL project with a compatible wrapper, create these three files. In an existing mod adapt only missing pieces. This example tests source processing, not a loader runtime.
 
    `settings.gradle.kts`:
 
@@ -113,7 +113,7 @@ Read the linked package files directly, or in Hermes load one topic on demand wi
 
    Use `version("1.21.1-fabric", "1.21.1")` when project ID and comparison version differ. For Groovy set `kotlinController = false` and `centralScript = "build.gradle"` in settings; the central script is the node template, not the controller.
 
-3. Set controller flags before assigning `active` once. A literal is rewritten. For `stonecutter active file("active.txt")` seed that file with one registered ID. Detached `stonecutter active null` uses generated sources for all nodes. Keep ordinary Gradle dependencies and tasks in node scripts, not `parameters`.
+3. Set controller flags before assigning `active` once. A literal is rewritten. For `stonecutter active file("active.txt")` seed that file with one registered ID. Detached `stonecutter active null` uses generated sources for all nodes. Keep ordinary Gradle dependencies and tasks in node scripts, not `parameters`. Require one textual match across the entire controller, including comments: the first match wins. If ambiguous, remove stale examples or use file-backed selection.
 
 4. Prefer a small conditional over a whole-file override. For the example create `src/main/java/Example.java` in the active state:
 
@@ -128,7 +128,7 @@ Read the linked package files directly, or in Hermes load one topic on demand wi
    }
    ```
 
-5. Switch, then compile in a separate invocation. Use qualified controller paths to avoid switching unrelated trees. Inspect shared and generated text with `read_file`; in the example the legacy declaration becomes live and both ordinary comments stay comments.
+5. Switch, verify the effective active ID and generated sources, then compile in a separate invocation. Use qualified controller paths to avoid switching unrelated trees. Inspect shared and generated text; in the example the legacy declaration becomes live and both ordinary comments stay comments.
 
    ```bash
    ./gradlew "Set active project to 1.20.1"
@@ -137,7 +137,7 @@ Read the linked package files directly, or in Hermes load one topic on demand wi
 
 6. When adding a node, update registration, dependencies, metadata, runtime tests, CI and publication selectors together. When removing one, move both selections before deletion. Run the actual node tasks for the affected client, dedicated server, datagen and tests; do not infer them from the example.
 
-7. For a commit, reset each affected attached tree to its VCS selection in a separate invocation. Review the diff, repeat after initial formatting normalization and check all nodes again. For a temporary experiment restore the prior intended state instead.
+7. For a commit, reset each affected attached tree to its VCS selection in a separate invocation. Review the diff, repeat after initial formatting normalization and check all nodes again. For a temporary experiment restore the prior intended state instead. Verify the effective active ID after every reset or restoration, before building.
 
    ```bash
    ./gradlew "Reset active project"
@@ -154,7 +154,7 @@ Read the linked package files directly, or in Hermes load one topic on demand wi
 
 ## Verification
 
-Invoke this single check through `terminal` and compare the reported build and compile tasks with the expected node paths. It verifies only executed build work, not gameplay, test discovery or publication.
+Invoke this single check and compare the reported build and compile tasks with the expected node paths. It verifies only executed build work, not gameplay, test discovery or publication.
 
 ```bash
 ./gradlew build

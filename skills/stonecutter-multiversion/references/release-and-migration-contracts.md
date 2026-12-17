@@ -2,7 +2,7 @@
 
 ## Choose a release line [1][8][9][10]
 
-- Use `web_extract` on the portal, release metadata and snapshot metadata separately. Record the effective plugin pin, proposed target, review date and implementation commit. The highest version in a combined list may be experimental.
+- Check the portal, release metadata and snapshot metadata separately. Record the effective plugin pin, proposed target, review date and implementation commit. The highest version in a combined list may be experimental.
 - Check the version's module metadata for `org.gradle.jvm.version` and its source for the Gradle floor. A template's wrapper and a loader's Java toolchain are not the plugin's minimums.
 - Read intervening changelogs, including reversions before release. If rendered wiki tabs collapse versions, use the matching `_versions` files under `docs/wiki/v2/` in the documentation repository.[6]
 - For a source inspection distinguish published artifacts from branch tips. For a build distinguish synthetic Gradle probes from loader, game and release validation.
@@ -31,7 +31,7 @@
 - Derive native fixture dependency ranges from central library versions. A stable floor such as `[2.0.0,)` can reject `2.0.0-rc.1` during bootstrap. Fix the declared range; do not bypass validation.
 - Isolate or archive previous reports. Require a new report from the current invocation, nonempty executed cases, zero unexpected failures/errors, and counts consistent with the cases. Count optional skips separately.
 - Treat `NO-SOURCE`, skipped suites, stale reports and startup exits without discovery separately from passes. A launcher exit code alone is insufficient.
-- Run discovered client, dedicated-server and GameTest tasks with bounded timeouts. Use `read_file` for bounded diagnostics. Report what did not run.
+- Run discovered client, dedicated-server and GameTest tasks with bounded timeouts. Read only relevant log excerpts. Report what did not run.
 - Keep cheap Gradle configuration probes distinct from runtime acceptance.
 
 ## Verify shared convention plugins
@@ -46,7 +46,7 @@
 - Derive expected library × game version × loader tuples from live registration and publication filters. Include source artifacts separately where promised. A common artifact may have its own coordinates.
 - Record each expected tuple, task path, output provider, local file, intended attachment name, destination, tag and digest. Require unique filenames wherever destinations flatten paths.
 - Read the actual release task and attachment selection. A root plugin or `buildAndCollect` task is not proof every leaf is uploaded.
-- Invoke `./gradlew tasks --all` through `terminal`. For a known trusted task, use Gradle's `--dry-run` before any authorized publication. Configuration still runs; this is not a sandbox.
+- Invoke `./gradlew tasks --all`. For a known trusted task, use Gradle's `--dry-run` before any authorized publication. Configuration still runs; this is not a sandbox.
 - Treat configuration failure as an unverified graph, not an absent task or a retroactive failure of an earlier migration. Diagnose the first exception before repeating probes.
 - Compare graph coverage **and** resolved attachment files. A dry run executes neither a real build nor an upload; it cannot establish asset contents.
 

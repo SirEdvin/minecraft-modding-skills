@@ -8,6 +8,7 @@ Menu construction, client screen registration, opening data, and ongoing network
 | --- | --- |
 | Fabric 1.20.1 | `ExtendedScreenHandlerType` and `ExtendedScreenHandlerFactory.writeScreenOpeningData`; match the server writer to the client buffer reader. |
 | Fabric 1.21.1 | Codec-backed `ExtendedScreenHandlerType` and `getScreenOpeningData`; do not copy the older buffer constructor unmodified. |
+| Fabric 26.1.2 | `net.fabricmc.fabric.api.menu.v1`: [ExtendedMenuType](https://maven.fabricmc.net/docs/fabric-api-0.155.5+26.1.2/net/fabricmc/fabric/api/menu/v1/ExtendedMenuType.html) `<T,D>` with `StreamCodec<? super RegistryFriendlyByteBuf,D>`; [ExtendedMenuProvider](https://maven.fabricmc.net/docs/fabric-api-0.155.5+26.1.2/net/fabricmc/fabric/api/menu/v1/ExtendedMenuProvider.html) supplies `D` via `getScreenOpeningData(ServerPlayer)`. |
 | Forge 1.20.1 | `IForgeMenuType.create` and `NetworkHooks.openScreen`; opening requires a server player. |
 | NeoForge 1.21.1 | `IMenuTypeExtension.create`; verify matching imports and opening APIs in the target source. |
 
@@ -24,7 +25,7 @@ A standalone `Screen` can send gameplay requests without becoming a container me
 
 The core's Mojmap names describe architectural roles, not universal imports. `GuiGraphics` is useful guidance for **1.20.1 and 1.21.1**, while later 1.21 releases and 26.1 require renewed inspection of render extraction, input-event signatures, texture/pipeline overloads, and mappings. The core's 26.1 repository branches are discovery leads, not validated code samples.
 
-Before implementing a port, record the target game version, mappings, loader/API version, source branch/commit, method signature, and source set. Verify overrides in a Stonecutter node before editing shared code. For rendering migrations, keep mutations and packet sends in lifecycle/input logic; extraction should submit render state without changing authoritative state.
+Before implementing a port, record the target game version, mappings, loader/API version, source branch/commit, method signature, and source set. Verify overrides in a Stonecutter node before editing shared code. For rendering migrations, keep mutations and packet sends in lifecycle/input logic; extraction should submit render state without changing authoritative state. For [26.1.2 screens](https://docs.fabricmc.net/26.1.2/develop/rendering/gui/custom-screens) preserve superclass extraction and move rebuilds to tick or completed input handling.
 
 ## Prove UI behavior, not just a screenshot
 

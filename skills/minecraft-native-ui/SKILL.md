@@ -1,9 +1,9 @@
 ---
 name: minecraft-native-ui
-description: Build native Minecraft screens, widgets, and menus.
+description: Build, port or review Minecraft screens, menus and HUDs.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   author: Hermes
   hermes-tags: "Minecraft, Modding, UI, Screens"
 ---
@@ -23,15 +23,15 @@ Build Minecraft-native interfaces for blocks, items, tools, editors, diagnostics
 
 ## Prerequisites
 
-- Read Minecraft, loader, mappings, and Java versions from project Gradle files with `read_file`.
-- Locate existing screens, widgets, menu types, open helpers, key mappings, payloads, and client registration with `search_files`.
+- Read Minecraft, loader, mappings, and Java versions from project Gradle files.
+- Locate existing screens, widgets, menu types, open helpers, key mappings, payloads, and client registration.
 - Inspect the exact-version source branch and matching official loader documentation.
 - For multi-loader projects, identify common, client, and loader-specific source sets before editing.
 - No credentials or environment variables are required.
 
 ## How to Run
 
-Use `search_files` and `read_file` to trace how the UI opens, owns state, handles input, renders, and saves. Apply changes with `patch`, then invoke the project’s existing Gradle build, client, game-test, and dedicated-server tasks through the `terminal` tool.
+Trace opening, state ownership, input, rendering and persistence in the source. Make focused edits, then run the project’s existing build, client, GameTest and dedicated-server tasks through its Gradle wrapper when authorized.
 
 Read [version scope and menu/network boundaries](references/version-and-boundaries.md) when choosing loader factories, migrating opening data, or designing client tests.
 
@@ -50,7 +50,7 @@ Read [version scope and menu/network boundaries](references/version-and-boundari
 - Menu opening: `ServerPlayer#openMenu`, `MenuProvider`
 - Initial menu context: `FriendlyByteBuf`, `RegistryFriendlyByteBuf`
 - NeoForge factory: `IMenuTypeExtension.create`
-- Fabric factory: `ExtendedScreenHandlerType` (API name; mapped menu classes differ)
+- Fabric factory: `ExtendedScreenHandlerType` on 1.20.1/1.21.1; `ExtendedMenuType<T,D>` and `ExtendedMenuProvider<D>` on 26.1.2. The Fabric API itself changed, not just vanilla mappings.
 - Mojmap 1.20.1/1.21.1 rendering: `GuiGraphics` (later 1.21 releases need separate inspection)
 - 26.1 migration leads: `GuiGraphicsExtractor`, `extractRenderState`, `RenderPipelines`; resolve exact target signatures before use.
 
@@ -80,7 +80,7 @@ Read [version scope and menu/network boundaries](references/version-and-boundari
 5. **Build lifecycle-safe widgets.**
    - Create and recreate widgets in `init()`; calculate positions from current `width`, `height`, or container origins.
    - Preserve user drafts, search text, selection, camera position, or other intentional state across `resize`/reinitialization.
-   - For filtered or dynamic controls, remove stale widgets before adding replacements. If rebuilding during a click would corrupt focus, defer the rebuild until the next render/tick, as SFM’s label-gun screen does.
+   - Rebuild dynamic controls after input dispatch or on the next client tick, never during render extraction. Remove stale widgets first and preserve focus.
    - Keep widget collections as screen state when they need bulk visibility, activation, or removal changes.
 
 6. **Treat focus and input as architecture.**
@@ -118,7 +118,7 @@ Read [version scope and menu/network boundaries](references/version-and-boundari
 11. **Adapt rendering by version.**
     - On 1.20.1/1.21.1, follow the exact branch’s `GuiGraphics`, `render`, and background methods. Do not generalize those signatures across all 1.21.x releases.
     - On 26.1, inspect current signatures. SFM and Sophisticated Core use `GuiGraphicsExtractor`, `extractRenderState`, and `RenderPipelines`; extraction submits render state instead of issuing older immediate calls.
-    - Keep rendering side-effect free: mutation, packet sends, saves, and expensive parsing should not happen merely because a frame is extracted.
+    - Keep rendering side-effect free: mutation, packet sends, saves, and expensive parsing should not happen merely because a frame is extracted. On ordinary 26.1 screens retain `super.extractRenderState(...)` for standard widgets and backgrounds.
     - Verify mapping renames such as `ResourceLocation` versus `Identifier` in the target branch.
 
 12. **Choose an extraction level from proven projects.**
@@ -148,7 +148,7 @@ Read [version scope and menu/network boundaries](references/version-and-boundari
 
 ## Verification
 
-Invoke the repository’s full build through the `terminal` tool, then open each changed UI from its real origin and prove resize, focus, input, save/cancel, and reopen behavior; for synchronized actions, confirm the dedicated server accepts valid requests, rejects invalid ones, and logs no client-class or protocol errors.
+Invoke the repository’s full build through its wrapper when authorized, then open each changed UI from its real origin and prove resize, focus, input, save/cancel, and reopen behavior; for synchronized actions, confirm the dedicated server accepts valid requests, rejects invalid ones, and logs no client-class or protocol errors.
 
 ## Source Leads
 
