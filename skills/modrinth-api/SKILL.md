@@ -4,7 +4,7 @@ description: Query Modrinth metadata and verify pinned downloads.
 license: MIT
 metadata:
   author: "SirEdvin"
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # Modrinth API v2
@@ -25,18 +25,10 @@ or user-specific **read** endpoints can require authentication too.
    hits per request); deduplicate by project ID and verify requested totals.
 3. Fetch full projects to read nullable `source_url`, license and project
    compatibility metadata; read dependencies from individual versions. Search hits do not contain `source_url`.
-4. List a project's versions using `loaders` and `game_versions` JSON arrays.
-   **This v2 endpoint does not document `limit`/`offset` pagination.** Filter the
-   returned array locally; never assume `limit=1` selected a stable release.
-5. Choose release/beta/alpha policy explicitly, check the version's own loader
-   and game-version arrays, then persist the exact version ID. Sort by publication
-   timestamp if recency is intended; `version_number` is not guaranteed SemVer.
-6. Select the primary file (or first file if none is marked primary per API
-   contract), then validate purpose, filename, size and SHA-512. A version can
-   include non-runtime files; do not blindly select every JAR or construct a CDN URL.
-7. Resolve required dependency versions, optional/incompatible/embedded entries,
-   physical sides and licensing before installation. API metadata is not a
-   client/server compatibility test or a guarantee an artifact is safe to execute.
+4. Query versions with JSON arrays for `loaders` and `game_versions`. Confirm completeness against the deployed API; the static v2 reference and route source differ on pagination. Never treat `limit=1` as release selection.
+5. Filter locally by project, allowed status, release channel, loader and game before ranking parsed publication instants. Require explicit permission for archived pins.
+6. Classify **all** files. Validate the runtime candidate’s purpose, not just its primary flag. Separately lock and place required resources. Never construct download URLs.
+7. Lock project/version IDs, target, filename, size, SHA-512, side, companions and resolved dependency identities and hashes. Recheck against the original lock, not just new metadata; stop on drift pending explicit re-resolution. Check optional, incompatible and embedded edges and licensing. Matching metadata does not prove runtime compatibility or safety.
 
 ## Auth and action boundaries
 

@@ -5,7 +5,7 @@ license: MIT
 compatibility: Minecraft Java Edition modpacks using Packwiz with Fabric, Quilt, Forge, or NeoForge; exact commands, file formats, KubeJS APIs, loader behavior, and Java requirements are version-sensitive.
 metadata:
   author: "SirEdvin"
-  version: "1.1.1"
+  version: "1.1.2"
 ---
 
 # Minecraft Modpack Authoring
@@ -25,7 +25,7 @@ manifest is not a reason to initialize Packwiz in its root.
    before migrations; do not operate on a live instance during a source audit.
 4. Resolve exact project/file IDs, required dependencies, hashes, redistribution
    rights and physical sides. Unknown side compatibility is a release blocker,
-   not permission to ship to both sides and hope.
+   not permission to ship to both sides and hope. Independently traverse selected versions’ required dependencies, including exact pins and companions. Compare the graph with generated metadata.
 
 ## Work at the right layer
 
@@ -55,8 +55,8 @@ manifest is not a reason to initialize Packwiz in its root.
 
 ## Acceptance
 
-Refresh twice and verify no unintended second diff. Export only requested formats;
-inspect archives and hashes. Install in clean client and dedicated-server test
+Refresh twice and check for unintended changes. Before export, review each side’s expected inventory and permission to embed files. Reconcile manifest plus overrides with that inventory. For hosted release staging, finish with `packwiz refresh --build` after exports and verify all hashes. Then
+install in clean client and dedicated-server test
 locations, launch both, join the server, exercise changed gameplay, and test a
 copied existing world when upgrades are promised. TOML parsing and export success
 are not launch, compatibility, redistribution or gameplay proof. Publish only

@@ -83,15 +83,15 @@ packwiz refresh
 
 Short aliases such as `packwiz mr add` and `packwiz cf add` exist. Older tutorials and some binaries use `install` or `get` aliases; prefer the current `add` spelling and inspect the installed binary's `--help` before scripting it.
 
-Packwiz can resolve required dependencies and reject incompatible game versions, but this does not prove that the selected combination starts or behaves correctly. After every dependency-changing operation:
+Treat resolution and compatibility prompts as hints. After every dependency-changing operation:
 
 1. inspect the changed `.pw.toml` files and `pack.toml`;
-2. inspect unexpected transitive additions or removals;
+2. traverse required edges from each exact version, including transitive dependencies. Check constraints, conflicts, loader, game, sides and companion files against generated metadata; fail on mismatches even for already-installed projects;
 3. run `packwiz refresh`;
 4. review the Git diff;
 5. launch a clean client and dedicated server.
 
-Use `packwiz pin <name>` for a deliberately frozen file. Do not pin everything as a substitute for reviewing updates; version metadata and committed hashes already make the checked-in pack reproducible.
+Use `packwiz pin <name>` for a deliberately frozen file. Do not pin everything as a substitute for reviewing updates; also verify hashes, host availability and the full dependency graph.
 
 ## Classify Client And Server Files
 
@@ -150,7 +150,7 @@ Treat quest files as source code: review diffs, preserve IDs, verify prerequisit
 
 ## Migrations
 
-Use Packwiz migration commands rather than manually changing only `pack.toml`:
+Use Packwiz migration commands rather than manually changing only `pack.toml`: Avoid `--yes`. Decline suggested latest-loader and bulk mod changes unless separately approved. Inspect the diff after each step; a later loader pin does not roll back mod updates.
 
 ```bash
 packwiz migrate minecraft <target-version>
@@ -165,17 +165,19 @@ A metadata migration is only the first step. Minecraft/loader upgrades can chang
 
 ### Export archives
 
+Check the [conversion matrix](packwiz-workflows.md) first. Approve redistribution and platform eligibility for each embedded binary before export. Overrides lose optionality; native CurseForge default-on options become required. Select the side explicitly.
+
 ```bash
-mkdir -p ../pack-exports
+mkdir ../pack-exports
 packwiz modrinth export -o ../pack-exports/my-pack.mrpack
-packwiz curseforge export -o ../pack-exports/my-pack.zip
+packwiz curseforge export --side client -o ../pack-exports/my-pack-client.zip
 ```
 
-Packwiz refreshes before export. Review the archive, included overrides, side selection, and platform restrictions. An export succeeding does not establish redistribution rights.
+Packwiz refreshes before export. Review the archive, included overrides, side selection, and platform restrictions. An export succeeding does not establish redistribution rights. Reconcile every expected file for that side with manifest plus overrides. For hosted releases finalize hashes with `packwiz refresh --build` in staging after exports.
 
 ### Packwiz installer
 
-Host the pack files over HTTP(S), then use the installer bootstrap against `pack.toml`. For local development:
+Host the pack files over HTTP(S), then use the installer bootstrap against `pack.toml`. Use an isolated, sanitized staging copy and restrict network access before starting. The default listener can accept connections on all interfaces, not just localhost. A request for `pack.toml` may rewrite metadata. Never serve a read-only audit tree; stop the server after testing.
 
 ```bash
 packwiz serve

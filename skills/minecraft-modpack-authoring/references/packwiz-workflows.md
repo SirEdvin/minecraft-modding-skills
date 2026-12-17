@@ -57,7 +57,7 @@ packwiz curseforge add <slug-or-url>
 
 Current generated command references use `add`; older tutorials and some binaries expose `install` or `get` aliases. Inspect `packwiz modrinth --help` and `packwiz curseforge --help` before scripting a particular binary. Packwiz also accepts exact Modrinth version URLs/IDs and CurseForge file URLs/IDs. Prefer an exact project or version URL in automation. Search-result selection may be interactive, and global `--yes` accepts defaults that may choose an unintended result.
 
-Packwiz prompts for required dependencies that are not installed and checks Minecraft/loader compatibility. Inspect every dependency it adds. Metadata resolution does not detect all runtime incompatibilities or duplicate-function mods.
+Treat prompts as suggestions. The [Modrinth resolver](https://github.com/packwiz/packwiz/blob/dfd8b68a4796c763e25bad50265ea1f1233e24f1/modrinth/install.go#L211-L338) can substitute a latest version, skip an installed project or miss a child's dependencies. Exact selections can bypass compatibility filtering on [CurseForge](https://github.com/packwiz/packwiz/blob/dfd8b68a4796c763e25bad50265ea1f1233e24f1/curseforge/install.go) too. Traverse each selected version’s own required edges, tracking visited IDs and all constraints. Verify loader, game and side even for explicit IDs. Stop on conflicts, missing companions or unresolved nodes; compare with the generated `.pw.toml` files. For A → exact B1 → C, neither installed B0 nor latest B2 satisfies A, and C must be present.
 
 The current source supports loader compatibility aliases when resolving files—for example NeoForge may accept Forge-labelled projects in some contexts—but that does not guarantee binary compatibility. Trust project metadata plus a real launch, not the alias alone.
 
@@ -118,7 +118,7 @@ Pin when an update is intentionally unsafe or a pack integration depends on an e
 packwiz refresh
 ```
 
-Refresh walks the pack root, applies default exclusions and `.packwizignore`, hashes internal files, rewrites `index.toml`, and updates the index hash in `pack.toml`.
+Refresh walks the pack root, applies default exclusions and `.packwizignore`, normally hashes internal files, rewrites `index.toml`, and updates the index hash in `pack.toml`.
 
 Current default exclusions include Git metadata, `.DS_Store`, root CurseForge ZIP exports, `.mrpack` files, and Packwiz binaries. Use `.packwizignore` for additional project-local exclusions. It follows Gitignore-style patterns.
 
@@ -129,7 +129,7 @@ packwiz refresh
 git diff --exit-code -- pack.toml index.toml
 ```
 
-This is only expected to be clean when all intended source changes and their refreshed index are already committed/staged in the comparison baseline.
+This is only expected to be clean when all intended source changes and their refreshed index are already committed/staged in the comparison baseline. Two clean refreshes can still omit hashes with `no-internal-hashes`. In disposable hosted-release staging, run [packwiz refresh --build](https://github.com/packwiz/packwiz/blob/dfd8b68a4796c763e25bad50265ea1f1233e24f1/cmd/refresh.go) **after** the last export or other refresh. Verify the complete byte chain from a clean checkout with a byte-preserving `.gitattributes` policy; a development server can mask missing hashes.
 
 Do not edit `index.toml` manually. If an index entry is wrong, fix the source path, metadata, or ignore rule and refresh.
 
@@ -165,21 +165,33 @@ packwiz migrate minecraft --help
 packwiz migrate loader --help
 ```
 
-The CLI currently exposes Minecraft and loader migrations. Migrations update Packwiz metadata; they cannot port KubeJS scripts, configs, datapacks, quests, worlds, or binary-incompatible mods. Treat their output as the start of a migration branch.
+The CLI currently exposes Minecraft and loader migrations. Migrations update Packwiz metadata; they cannot port KubeJS scripts, configs, datapacks, quests, worlds, or binary-incompatible mods. Treat their output as the start of a migration branch. For a controlled migration decline both [automatic updates](https://github.com/packwiz/packwiz/blob/dfd8b68a4796c763e25bad50265ea1f1233e24f1/migrate/minecraft.go) (latest loader and bulk mods); avoid `--yes`. Review the intermediate diff before selecting an exact loader.
 
 ## Export
 
+Before export, record the expected paths, file identities, optional choices and sides. Confirm redistribution rights and destination platform approval for every embedded binary, including files originally described by a download URL. Block unapproved conversions. Check the pinned [Modrinth exporter](https://github.com/packwiz/packwiz/blob/dfd8b68a4796c763e25bad50265ea1f1233e24f1/modrinth/export.go#L98-L165), [CurseForge exporter](https://github.com/packwiz/packwiz/blob/dfd8b68a4796c763e25bad50265ea1f1233e24f1/curseforge/export.go) and [option mapping](https://github.com/packwiz/packwiz/blob/dfd8b68a4796c763e25bad50265ea1f1233e24f1/curseforge/packinterop/translation.go) against the installed build:
+
+| Input | Result to check |
+|---|---|
+| Eligible Modrinth direct download | Manifest reference; inspect client/server environment and optionality. |
+| Native CurseForge file | Manifest IDs; default-on optional becomes required. Explicitly choose `--side client` or `--side server`; default is client. |
+| Non-CurseForge input on CurseForge, or file outside Modrinth direct-download rules | May be embedded as an override. The installer cannot offer the original optional choice. |
+| Plain indexed file | Override, not automatically filtered by side. Stage side-specific trees if needed. |
+
+Use a new empty output directory outside the pack root:
+
 ```bash
-mkdir -p ../pack-exports
+mkdir ../pack-exports
 packwiz modrinth export -o ../pack-exports/my-pack.mrpack
-packwiz curseforge export -o ../pack-exports/my-pack.zip
+packwiz curseforge export --side client -o ../pack-exports/my-pack-client.zip
 ```
 
 Current source performs a refresh before export. Modrinth export normally restricts external-file domains according to platform rules. CurseForge export supports side selection; inspect `packwiz curseforge export --help` and verify that client and server artifacts contain the expected overrides.
 
 After export:
 
-- list archive contents;
+- require clean logs and a new parseable ZIP. Downloads can be skipped and [ZIP insertion errors](https://github.com/packwiz/packwiz/blob/dfd8b68a4796c763e25bad50265ea1f1233e24f1/cmdshared/downloadutil.go) may not propagate;
+- reconcile the manifest **plus** overrides against the expected inventory per side. Check paths, project/version/file identities, sizes and digests, resolving references against locked bytes. Reject missing, unexpected, duplicate, conflicting or failed entries;
 - import into a clean launcher profile;
 - verify selected Minecraft/loader versions;
 - verify optional and side-only files;
@@ -188,14 +200,14 @@ After export:
 
 ## Serve And Install
 
-Local development server:
+Local development server: Use an isolated, sanitized staging copy and restrict network access before starting. The default listener can accept connections on all interfaces, not just localhost. A request for `pack.toml` may rewrite metadata. Never serve a read-only audit tree; stop the server after testing.
 
 ```bash
 packwiz serve
 # pack available at http://localhost:8080/pack.toml by default
 ```
 
-The development server refreshes the index when queried by default. It is not production hosting.
+Check [refresh and listener behavior](https://github.com/packwiz/packwiz/blob/dfd8b68a4796c763e25bad50265ea1f1233e24f1/cmd/serve.go) and [host binding semantics](https://pkg.go.dev/net#Listen). This is not production hosting.
 
 Typical installer bootstrap invocation:
 
@@ -221,7 +233,7 @@ A minimal Packwiz CI job should:
 2. run `packwiz refresh`;
 3. fail if tracked manifest/index files changed;
 4. export supported archive formats;
-5. inspect or import artifacts in clean directories;
+5. reconcile each archive with its expected inventory and import into a clean directory; for hosted distribution finalize staged hashes with `packwiz refresh --build` and verify them independently;
 6. preserve export checksums and logs;
 7. delegate actual client/server launches to integration jobs or a controlled smoke-test harness.
 
