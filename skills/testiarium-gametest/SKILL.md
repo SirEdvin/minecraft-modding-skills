@@ -118,7 +118,15 @@ Be precise with their scopes:
 
 Apply `@TestGroup("name")` to a class or method. A method annotation overrides its class annotation. Ungrouped vanilla tests default to `common`; `@ClientGameTest` defaults to `client`.
 
-Register each class before scanning. The pinned CCT tasks select only `common`; they check harness startup, not the `example` or `example-cct` cases. Configure the exact groups on the **game JVM** (use `common,example-cct` for the computer example):
+Register each class before scanning. The pinned CCT tasks select only `common`; they check harness startup, not the `example` or `example-cct` cases. Configure the exact groups on the **game JVM**. Choose one argument per run.
+
+For the computer fixture (`ComputerGameTests`):
+
+```text
+-Dtestiarium.tags=common,example-cct
+```
+
+For the ordinary server example:
 
 ```text
 -Dtestiarium.tags=common,example
