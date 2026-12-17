@@ -139,7 +139,7 @@ public final class ModItems {
 - Keep mixins narrow, named for the target class, and scoped to the smallest injection needed.
 - Use `@Inject`, `@Redirect`, `@ModifyVariable`, or accessor/invoker mixins only when the target and failure mode are clear.
 - Mark client-only mixins with a client-only mixin config in `fabric.mod.json`.
-- For explicit access changes, match the path in `fabric.mod.json` to the resource configured through Loom’s `accessWidenerPath`. Run `validateAccessWidener` when available and verify the resource in the built JAR.
+- Use the project-relative path in Loom and the packaged resource path in metadata. For example, on 26.1.2 set `accessWidenerPath = file("src/main/resources/example.classtweaker")` inside `loom { ... }` and `"accessWidener": "example.classtweaker"` in `fabric.mod.json`. Run `validateAccessWidener` when available and verify the resource in the built JAR.
 - Re-run client and server after mixin or access widener changes; failures often appear only at launch.
 
 ## Data Generation And Resources
