@@ -55,6 +55,45 @@ class ValidatorTests(unittest.TestCase):
     def assert_error(self, text):
         self.assertTrue(any(text in error for error in self.errors()), self.errors())
 
+    def test_reject_links_before_reading_package_content(self):
+        root = self.root / "skills"
+        package = root / "example-skill"
+        for path in (root, package, package / "SKILL.md"):
+            with self.subTest(path=path):
+                dest = self.root / "moved"
+                path.rename(dest)
+                try:
+                    path.symlink_to(dest, target_is_directory=dest.is_dir())
+                    self.assert_error("symlink")
+                finally:
+                    path.unlink(missing_ok=True)
+                    dest.rename(path)
+
+    def test_reject_dangling_support_link(self):
+        (self.root / "skills/example-skill/extra").symlink_to("missing")
+        self.assert_error("symlink")
+
+    def test_reject_unexpected_directory_entries(self):
+        for name in ("stray.md", ".hidden", "_hidden"):
+            path = self.root / "skills" / name
+            with self.subTest(name=name):
+                path.touch()
+                self.assert_error("unexpected entry")
+                path.unlink()
+
+    def test_assets_must_be_reachable(self):
+        assets = self.root / "skills/example-skill/assets"
+        assets.mkdir()
+        (assets / "sample.json").write_text("{}")
+        self.assert_error("not reachable")
+        self.write_skill(body="[sample](assets/sample.json)")
+        self.assertEqual([], self.errors())
+
+    def test_manifest_extra_discovery_paths_are_not_packaged(self):
+        path = self.root / "skills.sh.json"
+        path.write_text(json.dumps({**json.loads(path.read_text()), "paths": ["./other"]}))
+        self.assert_error("only skills/ is published")
+
     def test_valid_repository(self):
         self.assertEqual([], self.errors())
 
@@ -119,7 +158,7 @@ class ValidatorTests(unittest.TestCase):
         (self.root / "skills" / "example-skill" / "references").mkdir()
         (self.root / "skills" / "example-skill" / "references" / "escape.md").symlink_to(outside)
         self.write_skill(body="See `references/escape.md`.\n")
-        self.assert_error("local reference escapes skill package")
+        self.assert_error("symlink not allowed")
 
     def test_urls_anchors_placeholders_and_code_examples_are_exempt(self):
         self.write_skill(
