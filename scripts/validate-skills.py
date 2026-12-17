@@ -3,6 +3,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+import stat
 import sys
 import unicodedata
 from urllib.parse import unquote
@@ -34,7 +35,7 @@ BACKTICKED_LOCAL = re.compile(
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 URI_SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 CATALOG_ENTRY = re.compile(r"^- `([a-z0-9]+(?:-[a-z0-9]+)*)` — (.+)$")
-SUPPORT_DIRECTORIES = ("references", "templates", "scripts")
+SUPPORT_DIRECTORIES = ("references", "templates", "scripts", "assets")
 # Hermes expands !`cmd` through a shell when a skill loads and refuses to install packages containing it.
 INLINE_SHELL = re.compile(r"!`[^`\s][^`\n]*`")
 
@@ -278,6 +279,9 @@ def validate_manifest(root, skill_names, errors):
             location = ".".join(str(part) for part in error.path) or "<root>"
             errors.append(f"{manifest_path}: schema error at {location}: {error.message}")
 
+    # The upstream schema allows extra roots; this library ships only skills/.
+    if isinstance(manifest, dict) and "paths" in manifest:
+        errors.append(f"{manifest_path}: only skills/ is published; omit paths")
     listed = []
     if isinstance(manifest, dict) and isinstance(manifest.get("groupings"), list):
         for grouping in manifest["groupings"]:
@@ -356,15 +360,32 @@ def validate_repository(root):
     root = Path(root)
     errors = []
     skills_dir = root / "skills"
+    # Check before Markdown reads and path resolution, including the Unicode pass.
+    if skills_dir.is_symlink():
+        return [f"{skills_dir}: symlink not allowed"]
+    skills = []
     try:
-        skills = sorted(
-            skill
-            for skill in skills_dir.iterdir()
-            if skill.is_dir() and not skill.name.startswith((".", "_"))
-        )
+        for entry in sorted(skills_dir.iterdir()):
+            if entry.is_symlink():
+                errors.append(f"{entry}: symlink not allowed")
+            elif not entry.is_dir() or entry.name.startswith((".", "_")):
+                errors.append(f"{entry}: unexpected entry in skills/")
+            else:
+                skills.append(entry)
+                # rglob can suppress scan errors. Never begin package reads
+                # when even one directory could not be enumerated.
+                pending = [entry]
+                while pending:
+                    for path in pending.pop().iterdir():
+                        mode = path.lstat().st_mode
+                        if stat.S_ISLNK(mode):
+                            errors.append(f"{path}: symlink not allowed")
+                        elif stat.S_ISDIR(mode):
+                            pending.append(path)
     except OSError as exc:
         errors.append(f"{skills_dir}: cannot list skills: {exc}")
-        skills = []
+    if errors:
+        return errors
     for skill in skills:
         validate_skill(skill, errors)
     skill_names = [skill.name for skill in skills]

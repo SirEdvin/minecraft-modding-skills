@@ -19,6 +19,12 @@ Do not modify example projects merely to make skill guidance appear correct. Ins
 - Preserve useful domain detail while removing repetition, stale paths, fabricated tasks, and unqualified latest-version advice.
 - Do not copy unlicensed skill prose. Record independently researched sources in `PROVENANCE.md` or an explicitly linked source map.
 
+Only ordinary package directories under `skills/` are published. Do not use symlinks,
+loose files, hidden packages or the optional upstream manifest `paths` feature.
+Link assets as well as references, templates and scripts from the package entry
+point, directly or through reachable Markdown. Refresh the vendored schema from
+its `$id` deliberately; schema support does not extend repository discovery policy.
+
 ## Validation and review
 
 1. Run the commands in README's Validate section: regression tests, repository validator, official package validator, discovery, and diff whitespace checks.
