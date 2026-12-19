@@ -25,6 +25,15 @@
 - Compare contents after reverting that input. An up-to-date task can still have undeclared inputs. A clean-only pass hides invalidation failures.
 - Check generated mixins, nested JARs, class tweakers, language files and loader entrypoints in the production binary. Resource transformations can differ between source and distribution.
 
+## Preflight runtime authorization
+
+1. List each required game/loader node and runtime mode: client, integrated server, GameTest server or ordinary dedicated server. Record which acceptance criterion each run can establish; a passing GameTest is not automatically a replacement for an explicitly required ordinary-server startup.
+2. Resolve the effective run directory from the actual task configuration before launching. Loader and convention plugins can override a requested working directory. Keep disposable worlds and server settings isolated from user saves and other projects.
+3. Check for explicit operator authorization covering the intended server scenario and any acceptance action. A request to build or test, possession of a server download, or an `eula=true` file alone does not establish that authority. Preserve the approval's scope in the private handoff; do not infer it from another project's files.
+4. Never copy EULA acceptance from a different run directory or write acceptance merely to clear a startup failure. If existing acceptance is used, verify its provenance and that the operator's approval covers this run. If that cannot be established, leave the acceptance state unchanged and report the decision needed. This is an agent-authorization rule, not an interpretation of the license's legal scope; direct the operator to the [official server instructions](https://www.minecraft.net/en-us/download/server) and linked terms.
+5. Inspect the selected loader's documented test mode rather than changing flags or patching code to evade an acceptance prompt. A native test runner's different startup behavior does not grant permission for a separate ordinary-server run. Report exactly which modes ran and which remain unverified.
+6. When unattended approval is unavailable, preserve the tested checkpoint and mark the affected runtime gate blocked. Continue only independently authorized checks; do not repeatedly relaunch the same blocked server, silently weaken acceptance, or claim that removing a temporary acceptance file retroactively authorizes a prior run.
+
 ## Check the test harness before trusting green output
 
 - Inspect each test source set, matching main outputs, fixture dependencies, loader registration, mixin metadata and mandatory runtime mods. Compile classpath presence does not establish runtime loading.
