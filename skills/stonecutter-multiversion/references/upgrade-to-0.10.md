@@ -43,6 +43,44 @@
 | Flag constant missing | `APPLY_PLUGIN_TO_NODES` became `AUTO_APPLY_PLUGIN`; property suffix `auto_apply_plugin` remains. |
 | Tooling fails to load models | Check `schema` in `tree.json`, `branch.json`, `node.json` under `build/stonecutter-cache`. 0.10 uses schema 2; older data is schema 1. |
 
+## Diagnose initialization and generated-root ownership [4]
+
+A successful pin update can still expose ordering assumptions or obsolete source
+wiring in a particular build. Treat these as separate failures, not permission to
+replace every convention or suppress duplicate checks.
+
+1. If discovery fails while reading node extras or flags, trace the first read and
+   the controller or convention that initializes the value. Check the pinned
+   plugin's initialization hooks and actual project evaluation order. Arrange the
+   necessary initialization before that read using the build's supported mechanism;
+   do not supply a default value merely to hide an uninitialized contract. Avoid
+   blanket eager evaluation or adding cross-project cycles. Rerun discovery before
+   the expensive matrix.
+2. If resource processing reports a duplicate after the upgrade, inspect the
+   effective source roots for the failing node in both active and inactive states.
+   The 0.10 changelog expands processing beyond `src/{set}/`, subject to project
+   and build-directory restrictions. A prior manual shared-root injection can now
+   overlap a root already attached or transformed by the plugin. Trace the
+   duplicated relative entry back to each producer; do not infer ownership from a
+   directory name or hardcode a generated directory's hash.
+3. Remove only a proven redundant injection, retaining generation dependencies,
+   intentional version overrides and required sources. Do not blanket-exclude
+   duplicate entries, delete generated assets, or drop a source set to obtain a
+   green resource task. Distinct content at the same path needs an explicit
+   ownership decision, not first-file-wins behavior.
+4. Retry the failing resource task first, then rebuild the required matrix from
+   both active positions. Compare packaged resource names and bytes with the
+   baseline and intended shared/node-specific inputs. Include clean and incremental
+   behavior, generated inputs and source archives where applicable: compilation
+   success alone cannot establish that the resources or excluded source entries
+   survived. Finish with the existing formatted round-trip and canonical-reset
+   gates below.
+
+These are diagnostic rules, not a universal `evaluationDependsOn` snippet or a
+claim that every duplicate comes from Stonecutter. Initialization details depend on
+the consuming build and pinned plugin; preserve existing correct wiring when the
+observed source roots and packaged artifacts already match.
+
 ## Separate cleanup from required fixes
 
 - Migrate predicate `dependencies` to `targets`. These are version comparisons, not Gradle dependency declarations.
