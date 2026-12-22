@@ -4,7 +4,7 @@ description: Use Stonecutter //? guards and switch Minecraft nodes.
 license: MIT
 compatibility: Stonecutter 0.10.x needs Gradle 9.7+ on a Java 25 Gradle build/daemon JVM; 0.9.8 needs Gradle 9.0+ on a Java 21 Gradle build/daemon JVM. The two lines differ in API and defaults, so match every example to the pinned plugin version.
 metadata:
-  version: "0.4.1"
+  version: "0.4.2"
   author: Hermes
   hermes-tags: "Stonecutter, Gradle, Minecraft, Modding"
 ---
@@ -26,6 +26,7 @@ Maintain compatible game and loader variants from shared Minecraft mod sources u
 - Inspect the plugin pin in `settings.gradle(.kts)`, plugin management, aliases and convention builds. Keep the pin unless setup or upgrade is requested.
 - Use the repository wrapper (`./gradlew` or `gradlew.bat` on Windows). Install a compatible JDK, select it for Gradle with `JAVA_HOME` if needed and check the daemon JVM separately. Keep the toolchains required by each game version.
 - No Stonecutter credentials or special environment variables are required for local work. Private dependencies and publication may have their own requirements.
+- Before runtime validation, resolve each task's actual run directory and the operator's authorization for that scenario. Follow the [runtime authorization preflight](references/release-and-migration-contracts.md#preflight-runtime-authorization); an existing EULA file in another project is not permission to copy acceptance.
 - For a new mod, inspect the official [Fabric](https://codeberg.org/stonecutter/template-fabric), [NeoForge](https://codeberg.org/stonecutter/template-neoforge) or [multi-loader](https://codeberg.org/stonecutter/template-multiloader) template. Check its actual plugin pin rather than treating it as the latest release.
 
 Release check, 2026-12-14: 0.10.1 was stable and 0.11-alpha.1 was a preview. Before an upgrade check the [Plugin Portal](https://plugins.gradle.org/plugin/dev.kikugie.stonecutter), [0.10 changelog](https://stonecutter.kikugie.dev/blog/changes/0.10) and the separate feeds in the release reference. Match the [wiki](https://stonecutter.kikugie.dev/wiki/v2/) to the installed version.
